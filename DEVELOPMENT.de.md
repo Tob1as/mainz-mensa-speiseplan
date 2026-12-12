@@ -212,3 +212,8 @@ Beide erzeugen für dieselbe XML byte-identisches JSON (außer `generated` / `so
 * Interne Zeilen (leerer Text, Veranstaltungen, Warenabschreibungen, Vorbereitungslisten) werden ausgeblendet.
 * `MENUEKENNZTEXT` „Glutenfrei“/„Lak-frei“ ist nicht zuverlässig, daher werden nur
   „Veggi“/„Vegan“ verwendet; Allergene kommen aus `ZSNUMMERN`.
+* Preise werden so angezeigt, wie sie in der XML stehen. Bei Wiegegerichten enthält die XML
+  ohne Einheit den **Kilopreis**: Salatbuffet (`Z_Salatbuffet`, `TYP` 401) und Eintopf
+  (`Y_Eintopf`, `TYP` 102) der von der Zentralküche belieferten Mensen
+  (`MENSA="Küche Zentralmensa"`). Die offizielle Webseite teilt sie durch 10 und zeigt
+  „pro 100g“. In Bingen ist der Eintopf ein Portionspreis.

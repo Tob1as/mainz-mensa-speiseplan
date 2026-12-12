@@ -209,3 +209,8 @@ cleanup in `html/app.js` changes, update both converters too.
 * Internal rows (empty text, catering events, write-offs, preparation lists) are hidden.
 * `MENUEKENNZTEXT` "Glutenfrei"/"Lak-frei" is not reliable, so only "Veggi"/"Vegan"
   are used; allergens come from `ZSNUMMERN`.
+* Prices are shown as given in the XML. For weighed dishes the XML contains the price
+  **per kg** without any unit: salad buffet (`Z_Salatbuffet`, `TYP` 401) and stew
+  (`Y_Eintopf`, `TYP` 102) of the canteens supplied by the central kitchen
+  (`MENSA="Küche Zentralmensa"`). The official website divides them by 10 and shows
+  "pro 100g". In Bingen the stew is a portion price.
