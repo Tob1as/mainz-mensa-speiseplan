@@ -1,0 +1,7 @@
+temp/
+public/
+html/Speiseplan.xml
+# local outputs of the extras
+extras/xml2json-python/out/
+extras/**/Speiseplan.json
+extras/**/Speiseplan.xml

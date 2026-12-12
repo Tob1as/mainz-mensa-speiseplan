@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<!-- Legal page: keep it out of search engines. -->
+	<meta name="robots" content="noindex, nofollow, noarchive" />
+	<meta name="description" content="Imprint / legal notice for the Mainz canteen menu." />
+	<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'" />
+	<meta name="referrer" content="no-referrer" />
+	<meta name="color-scheme" content="light dark" />
+	<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke='%2322c55e' stroke-width='2.5' stroke-linecap='round'%3E%3Ccircle cx='16' cy='16' r='8'/%3E%3Cpath d='M4 5v8M2.5 5v5a1.5 1.5 0 0 0 3 0V5M4 13v14M28 5c-2 2-2 7 0 9v13'/%3E%3C/g%3E%3C/svg%3E" />
+	<title data-i18n="imprintTitle">Imprint</title>
+	<!--
+		Imprint / legal notice — companion page, published only by the Pages
+		deployments (copied from legal/ into the site root, together with
+		legal.js). The {{IMPRINT_*}} placeholders are filled at deploy time;
+		empty fields are hidden by legal.js.
+		This is a template, not legal advice.
+	-->
+	<link rel="stylesheet" href="style.css" />
+	<script src="legal.js" defer></script>
+</head>
+<body>
+	<div class="container legal-page">
+		<header class="page-header">
+			<h1 data-i18n="imprintTitle">Imprint</h1>
+			<select class="lang" id="langSelect" aria-label="Language"></select>
+		</header>
+
+		<div class="card legal">
+			<p data-i18n="imprintIntro">Information pursuant to § 5 DDG (German Digital Services Act).</p>
+
+			<div class="field" data-field>
+				<span class="field-label" data-i18n="fName">Name</span>
+				<span class="field-value">{{IMPRINT_NAME}}</span>
+			</div>
+
+			<div class="field" data-field>
+				<span class="field-label" data-i18n="fAddress">Address</span>
+				<span class="field-value">
+					<span class="addr">{{IMPRINT_STREET}}</span>
+					<span class="addr">{{IMPRINT_ZIP}} {{IMPRINT_CITY}}</span>
+					<span class="addr">{{IMPRINT_COUNTRY}}</span>
+				</span>
+			</div>
+
+			<div class="field" data-field>
+				<span class="field-label" data-i18n="fEmail">Email</span>
+				<span class="field-value"><a href="mailto:{{IMPRINT_EMAIL}}">{{IMPRINT_EMAIL}}</a></span>
+			</div>
+
+			<div class="field" data-field>
+				<span class="field-label" data-i18n="fPhone">Phone</span>
+				<span class="field-value">{{IMPRINT_PHONE}}</span>
+			</div>
+
+			<div class="field" data-field>
+				<span class="field-label" data-i18n="fResponsible">Responsible for the content</span>
+				<span class="field-value">{{IMPRINT_RESPONSIBLE}}</span>
+			</div>
+
+			<h2 data-i18n="dLiabilityH">Liability for content</h2>
+			<p data-i18n="dLiabilityP">The contents of this site were created with care. However, no guarantee is given for the accuracy, completeness or timeliness of the content.</p>
+
+			<h2 data-i18n="dLinksH">Liability for links</h2>
+			<p data-i18n="dLinksP">This site may contain links to external websites over whose content we have no influence. No liability is accepted for such external content; responsibility lies with the respective provider or operator of those sites.</p>
+		</div>
+
+		<footer>
+			<nav class="legal-nav">
+				<a href="index.html" data-i18n="back">Back to the menu</a>
+				<a href="https://github.com/Tob1as/mainz-mensa-speiseplan" rel="noopener noreferrer" data-i18n="source">Source code</a>
+			</nav>
+		</footer>
+	</div>
+</body>
+</html>

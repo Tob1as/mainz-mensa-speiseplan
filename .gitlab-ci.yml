@@ -1,0 +1,124 @@
+# GitLab CI for the canteen menu:
+#   - job "docker": multi-arch Docker image -> GitLab container registry
+#   - job "pages":  GitLab Pages (same build as GitHub Pages: ci/build-pages.sh)
+#
+# Setup (see DEVELOPMENT.md, sections "GitLab Pages" / "GitLab container registry"):
+#   - Build -> Pipeline schedules: "30 8 * * *" with time zone Europe/Berlin
+#     (daily 08:30, also during daylight saving time) on the
+#     default branch to refresh the menu XML.
+#   - Optional CI/CD variables (Settings -> CI/CD -> Variables):
+#     IMPRINT_URL, PRIVACY_URL, IMPRINT_NAME, IMPRINT_STREET, IMPRINT_ZIP,
+#     IMPRINT_CITY, IMPRINT_COUNTRY, IMPRINT_EMAIL, IMPRINT_PHONE,
+#     IMPRINT_RESPONSIBLE, HOSTING_PROVIDER, HOSTING_PRIVACY_URL,
+#     SPEISEPLAN_XML_URL, PAGES_IMAGE, DOCKER_VERSION, DOCKER_PLATFORMS
+#     (project variables override the defaults below)
+
+stages:
+  - build
+  - deploy
+
+# Multi-arch image with Docker-in-Docker + buildx (needs a runner with
+# privileged Docker executor). The Dockerfile only copies files (no RUN),
+# so no QEMU emulation is needed for the foreign platforms.
+# Tags: <short sha>; "latest" on the default branch; <git tag> for tag pipelines.
+docker:
+  stage: build
+  image: docker.io/library/docker:${DOCKER_VERSION}-cli
+  services:
+    - name: docker.io/library/docker:${DOCKER_VERSION}-dind
+      alias: docker
+  variables:
+    DOCKER_VERSION: "29"
+    DOCKER_PLATFORMS: linux/amd64,linux/arm64,linux/arm/v7,linux/ppc64le,linux/riscv64,linux/s390x,linux/386
+    # Docker-in-Docker with TLS. /builds is shared between job and service,
+    # so the client certificates need no extra runner volume.
+    DOCKER_HOST: tcp://docker:2376
+    DOCKER_TLS_CERTDIR: /builds/certs
+    DOCKER_TLS_VERIFY: "1"
+    DOCKER_CERT_PATH: /builds/certs/client
+  before_script:
+    # wait for the dind service (max. 60 s)
+    - for i in $(seq 1 60); do docker info >/dev/null 2>&1 && break; sleep 1; done; docker info --format 'Docker {{.ServerVersion}} ({{.OSType}}/{{.Architecture}})'
+    - echo "$CI_REGISTRY_PASSWORD" | docker login --username "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    # buildx cannot create a builder from TLS settings in the environment -> context
+    - docker context create ci-dind --docker "host=${DOCKER_HOST},ca=${DOCKER_CERT_PATH}/ca.pem,cert=${DOCKER_CERT_PATH}/cert.pem,key=${DOCKER_CERT_PATH}/key.pem"
+    - docker buildx create --name ci-builder --driver docker-container --use ci-dind
+    - docker buildx inspect --bootstrap
+  script:
+    - BUILD_DATE="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+    - TAGS="--tag ${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHORT_SHA}"
+    - if [ "${CI_COMMIT_BRANCH:-}" = "$CI_DEFAULT_BRANCH" ]; then TAGS="$TAGS --tag ${CI_REGISTRY_IMAGE}:latest"; fi
+    - if [ -n "${CI_COMMIT_TAG:-}" ]; then TAGS="$TAGS --tag ${CI_REGISTRY_IMAGE}:${CI_COMMIT_TAG}"; fi
+    - echo "platforms=${DOCKER_PLATFORMS} tags=${TAGS}"
+    # --label overrides the GitHub URLs of the Dockerfile with this GitLab project.
+    - >-
+      docker buildx build
+      --platform "$DOCKER_PLATFORMS"
+      --pull --push
+      --target production
+      --file Dockerfile
+      --build-arg "BUILD_DATE=${BUILD_DATE}"
+      --build-arg "VCS_REF=${CI_COMMIT_SHORT_SHA}"
+      --build-arg "VERSION=${BUILD_DATE}.${CI_COMMIT_SHORT_SHA}"
+      --label "org.opencontainers.image.source=${CI_PROJECT_URL}"
+      --label "org.opencontainers.image.url=${CI_REGISTRY_IMAGE}:latest"
+      --label "org.opencontainers.image.documentation=${CI_PROJECT_URL}/-/blob/${CI_DEFAULT_BRANCH}/README.md"
+      $TAGS
+      .
+  after_script:
+    - docker logout "$CI_REGISTRY" || true
+  interruptible: true
+  rules:
+    # Not for the daily schedule (that only refreshes the Pages XML).
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    # Git tags -> additional image tag.
+    - if: $CI_COMMIT_TAG
+    # Otherwise only the default branch.
+    - if: $CI_COMMIT_BRANCH != $CI_DEFAULT_BRANCH
+      when: never
+    # Manual "Run pipeline".
+    - if: $CI_PIPELINE_SOURCE == "web"
+    # Push: only when the image content changes.
+    - if: $CI_PIPELINE_SOURCE == "push"
+      changes:
+        - Dockerfile
+        - html/**/*
+        - nginx/**/*
+        - .gitlab-ci.yml
+
+pages:
+  stage: deploy
+  image: ${PAGES_IMAGE}
+  variables:
+    PAGES_IMAGE: docker.io/library/python:3-alpine
+    OUTPUT_DIR: public
+    SOURCE_URL: ${CI_PROJECT_URL}
+    SOURCE_ICON: gitlab
+    HOSTING_PROVIDER: GitLab Pages (${CI_SERVER_HOST})
+  before_script:
+    - apk add --no-cache bash curl
+  script:
+    # If the upstream XML is not available, the currently deployed copy is reused.
+    - FALLBACK_XML_URL="${CI_PAGES_URL:+${CI_PAGES_URL}/Speiseplan.xml}" bash ci/build-pages.sh
+  artifacts:
+    paths:
+      - public
+    expire_in: 1 day
+  # Only one deployment at a time.
+  resource_group: pages
+  interruptible: true
+  rules:
+    # Deploy only from the default branch.
+    - if: $CI_COMMIT_BRANCH != $CI_DEFAULT_BRANCH
+      when: never
+    # Pipeline schedule (XML refresh) and manual "Run pipeline".
+    - if: $CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"
+    # Push: only when the site or its build changes.
+    - if: $CI_PIPELINE_SOURCE == "push"
+      changes:
+        - html/**/*
+        - legal/**/*
+        - ci/build-pages.sh
+        - extras/xml2json-python/speiseplan_xml2json.py
+        - .gitlab-ci.yml

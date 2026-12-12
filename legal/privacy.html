@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<!-- Legal page: keep it out of search engines. -->
+	<meta name="robots" content="noindex, nofollow, noarchive" />
+	<meta name="description" content="Privacy information for the Mainz canteen menu." />
+	<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'" />
+	<meta name="referrer" content="no-referrer" />
+	<meta name="color-scheme" content="light dark" />
+	<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke='%2322c55e' stroke-width='2.5' stroke-linecap='round'%3E%3Ccircle cx='16' cy='16' r='8'/%3E%3Cpath d='M4 5v8M2.5 5v5a1.5 1.5 0 0 0 3 0V5M4 13v14M28 5c-2 2-2 7 0 9v13'/%3E%3C/g%3E%3C/svg%3E" />
+	<title data-i18n="privacyTitle">Privacy Policy</title>
+	<!--
+		Privacy policy — companion page, published only by the Pages deployments
+		(copied from legal/ into the site root, together with legal.js).
+		The HOSTING_PROVIDER and HOSTING_PRIVACY_URL placeholders are filled at
+		deploy time (e.g. "GitHub Pages (GitHub, Inc.)" / "GitLab Pages (...)").
+		This is a template, not legal advice.
+	-->
+	<link rel="stylesheet" href="style.css" />
+	<script src="legal.js" defer></script>
+</head>
+<body data-hosting-provider="{{HOSTING_PROVIDER}}">
+	<div class="container legal-page">
+		<header class="page-header">
+			<h1 data-i18n="privacyTitle">Privacy Policy</h1>
+			<select class="lang" id="langSelect" aria-label="Language"></select>
+		</header>
+
+		<div class="card legal">
+			<p class="muted"><span data-i18n="updatedLabel">Last updated:</span> 2026-12-11</p>
+
+			<h2 data-i18n="pIntroH">Overview</h2>
+			<p data-i18n="pIntroP">This site shows the menus of the Studierendenwerk Mainz canteens. It runs entirely in your web browser.</p>
+
+			<h2 data-i18n="pDataH">Menu data</h2>
+			<p data-i18n="pDataP">The menu data is a copy of the XML file published by the Studierendenwerk Mainz.</p>
+
+			<h2 data-i18n="pCookiesH">No cookies, no tracking</h2>
+			<p data-i18n="pCookiesP">This site sets no cookies and uses no analytics or tracking.</p>
+
+			<h2 data-i18n="pStorageH">Local storage</h2>
+			<p data-i18n="pStorageP">Your settings are stored in your browser's local storage.</p>
+
+			<h2 data-i18n="pUrlH">Address bar</h2>
+			<p data-i18n="pUrlP">The current view, date and canteen selection are shown in the address bar.</p>
+
+			<h2 data-i18n="pHostingH">Hosting</h2>
+			<p data-i18n="pHostingP">This site is hosted on a third-party hosting service.</p>
+			<p data-optional><a data-optional-link href="{{HOSTING_PRIVACY_URL}}" rel="noopener noreferrer" data-i18n="pHostingLink">Privacy statement of the hosting provider</a></p>
+		</div>
+
+		<footer>
+			<nav class="legal-nav">
+				<a href="index.html" data-i18n="back">Back to the menu</a>
+				<a href="https://github.com/Tob1as/mainz-mensa-speiseplan" rel="noopener noreferrer" data-i18n="source">Source code</a>
+			</nav>
+		</footer>
+	</div>
+</body>
+</html>

@@ -1,0 +1,16 @@
+services:
+  speiseplan-json:
+    build: .
+    image: ghcr.io/tob1as/mainz-mensa-speiseplan:xml2json-php
+    container_name: speiseplan-json
+    restart: unless-stopped
+    ports:
+      - "8083:8080/tcp"
+    environment:
+      SPEISEPLAN_XML_URL: "https://www.studierendenwerk-mainz.de/speiseplan/Speiseplan.xml"
+      XML_CACHE_TTL: "3600"   # seconds, 0 = no cache
+      JSON_CACHE_TTL: "900"   # seconds, 0 = no cache
+    security_opt:
+      - no-new-privileges:true
+    #volumes:
+    #  - ./cache:/tmp/speiseplan-cache   # keep the cache across restarts (dir must be writable for uid 33)

@@ -1,0 +1,90 @@
+# nginx server for the canteen menu app.
+#
+# This is a TEMPLATE: at container start the official nginx entrypoint
+# (20-envsubst-on-templates.sh) replaces ${VARIABLES} that are defined as
+# environment variables and writes the result to /etc/nginx/conf.d/.
+#   SPEISEPLAN_XML_URL     upstream XML (default: Studierendenwerk Mainz)
+#   SPEISEPLAN_CACHE_TIME  how long a fetched XML is reused (default: 1h)
+#   NGINX_LOCAL_RESOLVERS  DNS servers from /etc/resolv.conf (set by the
+#                          entrypoint because NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1)
+
+# Cache for the upstream XML (one entry). Lives in /tmp (unprivileged image).
+proxy_cache_path /tmp/speiseplan-cache levels=1 keys_zone=speiseplan:1m max_size=10m inactive=7d use_temp_path=off;
+
+server_tokens off;
+
+server {
+    listen       8080;
+    listen  [::]:8080;
+    server_name  _;
+
+    root   /usr/share/nginx/html;
+    index  index.html;
+
+    include /etc/nginx/snippets/security-headers.conf;
+
+    gzip on;
+    gzip_types text/css application/javascript application/xml text/xml;
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+
+    # Same-origin copy of the upstream XML -> no CORS needed in the browser.
+    location = /Speiseplan.xml {
+        limit_except GET { deny all; }
+
+        # Resolve the upstream at request time (not only at startup).
+        resolver ${NGINX_LOCAL_RESOLVERS} valid=300s ipv6=off;
+        resolver_timeout 5s;
+        set $speiseplan_upstream "${SPEISEPLAN_XML_URL}";
+        proxy_pass $speiseplan_upstream;
+
+        # Do not forward any client headers (cookies, auth, user agent, ...).
+        proxy_pass_request_headers off;
+        proxy_pass_request_body off;
+        proxy_set_header Host $proxy_host;
+        proxy_set_header User-Agent "mainz-mensa-speiseplan (nginx proxy)";
+        proxy_set_header Accept "application/xml";
+        proxy_method GET;
+        proxy_http_version 1.1;
+
+        proxy_ssl_server_name on;
+        proxy_ssl_verify on;
+        proxy_ssl_verify_depth 4;
+        proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 20s;
+
+        # Cache: fetch at most every SPEISEPLAN_CACHE_TIME, serve stale content
+        # if the upstream is down, revalidate with If-Modified-Since.
+        proxy_cache speiseplan;
+        proxy_cache_key "speiseplan";
+        proxy_cache_valid 200 ${SPEISEPLAN_CACHE_TIME};
+        proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504;
+        proxy_cache_background_update on;
+        proxy_cache_lock on;
+        proxy_cache_revalidate on;
+        proxy_ignore_headers Cache-Control Expires Set-Cookie Vary;
+        proxy_hide_header Set-Cookie;
+        proxy_hide_header X-Content-Type-Options;
+        proxy_hide_header Vary;
+
+        # add_header in a location disables inheritance -> include again.
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Cache-Control "no-cache" always;
+        add_header X-Cache-Status $upstream_cache_status always;
+    }
+
+    location = /favicon.ico { log_not_found off; access_log off; }
+    location = /robots.txt  { log_not_found off; access_log off; }
+
+    location /nginx_status {
+        stub_status on;
+        access_log off;
+        allow 127.0.0.1;
+        allow ::1;
+        deny all;
+    }
+}

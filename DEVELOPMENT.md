@@ -1,0 +1,211 @@
+# Development
+
+English | [Deutsch](DEVELOPMENT.de.md)
+
+Developer documentation for the Mainz Mensa Speiseplan. For users see [README.md](README.md).
+
+The app is plain HTML + CSS + JavaScript (no framework, no build step), served by
+NGINX (Docker) or as a static site (GitHub / GitLab Pages).
+
+## How it works
+
+The Studierendenwerk publishes the menu as XML:
+`https://www.studierendenwerk-mainz.de/speiseplan/Speiseplan.xml`
+(usually about one week back and up to two weeks ahead).
+
+That server sends no CORS headers, so a browser cannot load the XML from another
+origin. The app therefore always loads `Speiseplan.xml` **from its own origin**
+(relative URL). How that file gets there depends on the hosting:
+
+| Hosting | `Speiseplan.xml` provided by |
+|---|---|
+| Docker / own server (this repo) | NGINX reverse proxy with cache (default 1 hour) |
+| GitHub Pages | scheduled workflow that downloads the XML and deploys it next to the app |
+| GitLab Pages | same build script, scheduled pipeline |
+
+## Local development
+
+The app needs `Speiseplan.xml` from the same origin, so opening `html/index.html`
+directly as file does not work. Options:
+
+```bash
+# Docker (NGINX + XML proxy), rebuild after changes
+docker compose up -d --build        # http://localhost:8080
+
+# static build like on Pages (needs bash, curl, optionally python3) + any web server
+bash ci/build-pages.sh              # -> public/ incl. current Speiseplan.xml
+python3 -m http.server -d public 8000
+```
+
+Code map of [html/app.js](html/app.js): configuration (`XML_URL`, `LOCATIONS`, `CODES`),
+i18n table, helpers (dates, RLP holidays), XML parsing (`parseXml`), state + URL,
+rendering, init. All data from the XML is inserted via `textContent` (no `innerHTML`).
+
+### Adding a language
+
+1. Add the code to `LANGUAGES` in [html/app.js](html/app.js) (order = dropdown order).
+2. Add a block to the `i18n` table in `html/app.js` with **all** keys of `en`.
+3. Same for [legal/legal.js](legal/legal.js) (imprint / privacy pages).
+4. Allergen texts: add the language to each entry of `CODES` in `html/app.js`.
+
+Language priority: `?lang=` > stored choice (`localStorage`, only written when the user
+picks a language) > browser language > English.
+
+## Docker image
+
+```bash
+docker build -t ghcr.io/tob1as/mainz-mensa-speiseplan:latest \
+  --build-arg VERSION=dev \
+  --build-arg VCS_REF="$(git rev-parse --short HEAD)" \
+  --build-arg BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)" .
+```
+
+The image is based on `nginxinc/nginx-unprivileged:alpine` (port `8080`, non-root).
+The NGINX config is a template ([nginx/default.conf.template](nginx/default.conf.template)),
+environment variables are filled in at container start (`envsubst`).
+Prebuilt multi-arch images (amd64, arm64, arm/v7, ppc64le, riscv64, s390x, 386) are
+built by [.github/workflows/build_docker_images.yaml](.github/workflows/build_docker_images.yaml):
+`ghcr.io/tob1as/mainz-mensa-speiseplan:latest` (and `:<commit>`).
+
+**Base image updates:** the image is only rebuilt automatically when the image files change
+(GitHub and GitLab). To pick up a new base image (e.g. security fixes in
+`nginxinc/nginx-unprivileged:alpine`), start the build manually – it always pulls the
+current base image:
+
+* GitHub: *Actions → docker images build → Run workflow*
+* GitLab: *Build → Pipelines → Run pipeline* on the default branch (job `docker`; the
+  `pages` job runs as well, which is harmless)
+
+A rebuild without code changes overwrites `:latest` and `:<commit>`. Running containers
+need a new pull, e.g. `docker compose pull && docker compose up -d`.
+
+| Environment variable | Default | Description |
+|---|---|---|
+| `SPEISEPLAN_XML_URL` | `https://www.studierendenwerk-mainz.de/speiseplan/Speiseplan.xml` | upstream XML |
+| `SPEISEPLAN_CACHE_TIME` | `1h` | how long NGINX reuses a fetched XML |
+
+Notes:
+
+* The proxy does not forward any client headers (cookies, user agent, …) to the upstream.
+* If the upstream is unavailable, the last cached XML is served (cache in `/tmp`, lost on restart).
+* Response header `X-Cache-Status` shows `MISS` / `HIT` / `STALE` / … for `/Speiseplan.xml`.
+* Security headers / CSP: [nginx/security-headers.conf](nginx/security-headers.conf)
+  (same origin only; also set as `<meta>` in `html/index.html` for Pages).
+
+## GitHub Pages
+
+Workflow: [.github/workflows/deploy_pages.yml](.github/workflows/deploy_pages.yml),
+build script: [ci/build-pages.sh](ci/build-pages.sh) (shared with GitLab Pages).
+
+Setup:
+
+1. *Settings → Pages → Build and deployment → Source:* **GitHub Actions**
+2. Optional: repository variables (*Settings → Secrets and variables → Actions → Variables*):
+
+   | Variable | Description |
+   |---|---|
+   | `IMPRINT_URL` | footer link "Imprint"; `imprint.html` publishes [legal/imprint.html](legal/imprint.html) (needs at least one `IMPRINT_*` field), or an external URL |
+   | `PRIVACY_URL` | footer link "Privacy"; `privacy.html` publishes [legal/privacy.html](legal/privacy.html), or an external URL |
+   | `IMPRINT_NAME`, `IMPRINT_STREET`, `IMPRINT_ZIP`, `IMPRINT_CITY`, `IMPRINT_COUNTRY`, `IMPRINT_EMAIL`, `IMPRINT_PHONE`, `IMPRINT_RESPONSIBLE` | contact fields of the imprint (empty fields are hidden) |
+   | `SPEISEPLAN_XML_URL` | other upstream XML (default: Studierendenwerk Mainz) |
+
+3. Run the workflow once manually (*Actions → GitHub Pages → Run workflow*).
+
+Behaviour:
+
+* Push to `main`/`master` (site files) and manual runs always deploy.
+* Scheduled run: once a day at 08:30 Europe/Berlin (winter and summer time). GitHub
+  cron only knows UTC, so the workflow has two entries (07:30 and 06:30 UTC) and a
+  small job lets only the one matching the current offset deploy. It deploys only
+  if the XML differs from the deployed copy.
+* If the upstream XML is not available, the currently deployed copy is reused;
+  without any valid XML the run fails and the last deployment stays online.
+* GitHub disables scheduled workflows after 60 days without repository activity
+  (re-enable in the Actions tab).
+* On Pages, "data as of" in the footer is the time of the deployment.
+
+Local build (needs bash, curl, optionally python3): `bash ci/build-pages.sh` → `public/`.
+
+## GitLab Pages
+
+Pipeline: [.gitlab-ci.yml](.gitlab-ci.yml) (job `pages`, image `python:3-alpine`),
+same build script as GitHub Pages. The "Source code" link points to the GitLab
+project (`CI_PROJECT_URL`) and shows the GitLab logo.
+
+Setup:
+
+1. *Build → Pipeline schedules → New schedule*: `30 8 * * *` (daily 08:30),
+   time zone Europe/Berlin, target branch = default branch.
+2. Optional: CI/CD variables (*Settings → CI/CD → Variables*), same as for GitHub
+   (`IMPRINT_*`, `PRIVACY_URL`, `SPEISEPLAN_XML_URL`) plus:
+
+   | Variable | Default | Description |
+   |---|---|---|
+   | `HOSTING_PROVIDER` | `GitLab Pages (<GitLab host>)` | hosting provider shown on the privacy page |
+   | `HOSTING_PRIVACY_URL` | – | privacy statement of the GitLab instance (link hidden if empty) |
+   | `PAGES_IMAGE` | `docker.io/library/python:3-alpine` | job image (needs `apk`; e.g. a registry mirror) |
+
+3. Run the pipeline once manually (*Build → Pipelines → Run pipeline*).
+
+Behaviour:
+
+* Push to the default branch (site files), scheduled and manual pipelines deploy.
+  Unlike GitHub, every scheduled run deploys (no change detection).
+* If the upstream XML is not available, the currently deployed copy (`CI_PAGES_URL`)
+  is reused; this does not work if Pages access control requires a login.
+
+## GitLab container registry
+
+The job `docker` in [.gitlab-ci.yml](.gitlab-ci.yml) builds the same multi-arch image as
+GitHub (amd64, arm64, arm/v7, ppc64le, riscv64, s390x, 386) with Docker-in-Docker + buildx
+and pushes it to the container registry of the GitLab project (`$CI_REGISTRY_IMAGE`).
+
+* Requirements: runner with Docker executor in **privileged** mode (dind), container
+  registry enabled for the project. No QEMU needed (the Dockerfile has no `RUN`).
+* Tags: `:<short sha>` always, `:latest` on the default branch, `:<git tag>` for tag pipelines.
+* Runs on push to the default branch when `Dockerfile`, `html/`, `nginx/` or `.gitlab-ci.yml`
+  change, on manual pipelines and for git tags – not for the daily Pages schedule.
+* The labels `org.opencontainers.image.source/url/documentation` point to the GitLab project.
+* Variables: `DOCKER_VERSION` (default `29`, image `docker:<version>-cli` + service
+  `docker:<version>-dind`), `DOCKER_PLATFORMS`.
+* The TLS client certificates of dind are in `/builds/certs` (shared between job and
+  service, no runner configuration needed). If your runner provides `/certs/client` as
+  volume instead, set `DOCKER_TLS_CERTDIR=/certs` and `DOCKER_CERT_PATH=/certs/client`.
+
+## Extras: XML → JSON
+
+Not part of the web app/image; separate READMEs and tests:
+
+| Directory | Description |
+|---|---|
+| [extras/xml2json-python](extras/xml2json-python/README.md) | Python script (standard library only): downloads or reads the XML and writes a JSON file; optional Docker image |
+| [extras/xml2json-php](extras/xml2json-php/README.md) | single PHP file as web service (Docker: `php:8-apache`) with configurable XML/JSON cache and CORS |
+
+Both produce byte-identical JSON for the same XML (except `generated` / `source`). If the
+cleanup in `html/app.js` changes, update both converters too.
+
+## Files
+
+| Path | Content |
+|---|---|
+| `html/index.html` | markup + static i18n texts (`data-i18n`) |
+| `html/app.js` | loading/parsing the XML, i18n table, rendering |
+| `html/style.css` | styles (light / dark) |
+| `nginx/default.conf.template` | NGINX config (XML proxy + cache), env vars via `envsubst` |
+| `nginx/security-headers.conf` | security headers (CSP: same origin only) |
+| `ci/build-pages.sh` | builds the Pages site (`public/`): app + XML + optional legal pages |
+| `legal/` | imprint / privacy pages, published only on Pages |
+| `.github/workflows/deploy_pages.yml` | GitHub Pages deployment |
+| `.github/workflows/build_docker_images.yaml` | Docker image build (GitHub Container Registry) |
+| `.gitlab-ci.yml` | GitLab container registry (job `docker`) and GitLab Pages (job `pages`) |
+| `extras/` | XML → JSON converters (Python, PHP), not part of the app/image |
+
+## Data notes
+
+* `VERBRAUCHSORT` is the canteen, `MENSA` is only the producing kitchen.
+  The mapping to canteen names is in `LOCATIONS` (`html/app.js`).
+  Location `446` contains both Mensa-Blitz (`TYP` 500-599) and Food-Truck.
+  Unknown locations are shown as "Location <number>".
+* Internal rows (empty text, catering events, write-offs, preparation lists) are hidden.
+* `MENUEKENNZTEXT` "Glutenfrei"/"Lak-frei" is not reliable, so only "Veggi"/"Vegan"
+  are used; allergens come from `ZSNUMMERN`.

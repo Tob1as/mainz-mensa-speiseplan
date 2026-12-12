@@ -1,0 +1,49 @@
+services:
+  speiseplan:
+    build:
+      context: ./
+      args:
+        - VCS_REF=${VCS_REF:-unknown}
+        - BUILD_DATE=${BUILD_DATE:-unknown}
+        - VERSION=${VERSION:-dev}
+      dockerfile: Dockerfile
+    image: ghcr.io/tob1as/mainz-mensa-speiseplan:latest
+    container_name: speiseplan
+    restart: unless-stopped
+    ports:
+      - "8080:8080/tcp"
+    #environment:
+    #  SPEISEPLAN_XML_URL: "https://www.studierendenwerk-mainz.de/speiseplan/Speiseplan.xml"
+    #  SPEISEPLAN_CACHE_TIME: "1h"
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "wget --quiet --tries=1 --spider http://localhost:8080/nginx_status || exit 1"]
+      start_period: 5s
+      interval: 60s
+      timeout: 3s
+      retries: 3
+    #networks:
+    #  - mynetwork  # traefik
+    #labels:
+    #  - "traefik.enable=true"
+    #  #- "traefik.docker.network=mynetwork"
+    #  - "traefik.http.services.speiseplan.loadbalancer.server.port=8080"
+    #  - "traefik.http.services.speiseplan.loadbalancer.server.scheme=http"
+    #  # http
+    #  - "traefik.http.routers.speiseplan-http.rule=Host(`speiseplan.example.com`)"
+    #  - "traefik.http.routers.speiseplan-http.entrypoints=web"
+    #  - "traefik.http.routers.speiseplan-http.service=speiseplan"
+    #  # https
+    #  - "traefik.http.routers.speiseplan-https.tls=true"
+    #  - "traefik.http.routers.speiseplan-https.rule=Host(`speiseplan.example.com`)"
+    #  - "traefik.http.routers.speiseplan-https.entrypoints=websecure"
+    #  - "traefik.http.routers.speiseplan-https.service=speiseplan"
+    #  # middleware: http to https redirect
+    #  - "traefik.http.routers.speiseplan-http.middlewares=speiseplan-https@docker"
+    #  - "traefik.http.middlewares.speiseplan-https.redirectscheme.scheme=https"
+    #  - "traefik.http.middlewares.speiseplan-https.redirectscheme.permanent=true"
+
+#networks:
+#  mynetwork:  # traefik
+#    external: true

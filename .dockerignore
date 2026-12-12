@@ -1,0 +1,27 @@
+# VCS / IDE
+.git/
+.gitignore
+.gitattributes
+.vscode/
+.idea/
+
+# misc
+temp/
+README.md
+README.de.md
+DEVELOPMENT.md
+DEVELOPMENT.de.md
+LIZENZ.md
+docker-compose.yml
+Dockerfile
+.dockerignore
+
+# CI / Pages build (legal pages are published to Pages only).
+.github/
+.gitlab-ci.yml
+ci/
+legal/
+public/
+
+# Extras (XML -> JSON converters) are separate, not part of the image.
+extras/

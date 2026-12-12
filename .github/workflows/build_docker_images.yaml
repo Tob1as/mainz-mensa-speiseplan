@@ -1,0 +1,145 @@
+# GitHub Actions Example for Multiarch Docker Images
+# Source: https://github.com/Tob1as/docker-build-example
+
+name: 'docker images build'
+
+on:
+  push:
+    # Always build the latest main/master version.
+    branches: [main, master]
+    # Only run when the image content (or this workflow) changes.
+    paths:
+      - "Dockerfile"
+      - "html/**"
+      - "nginx/**"
+      - ".github/workflows/build_docker_images.yaml"
+  # Allow manual runs from the Actions tab.
+  workflow_dispatch:
+  #schedule:
+  #  - cron: '30 5 28 * *'  # At 05:30 on day-of-month 28.
+
+# Permissions required by the GitHub Container Registry deployment actions.
+permissions:
+  contents: read
+  packages: write
+
+# Only one build at a time; newer pushes cancel in-progress runs.
+concurrency:
+  group: docker-images
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Shell-Script
+        shell: bash
+        id: script
+        run: |
+          BUILD_DATE="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+          BUILD_DATE_NUMERIC="${BUILD_DATE//[^[:digit:]]/}"
+          #COMMIT_HASH=$(git rev-parse --short "$GITHUB_SHA")
+          COMMIT_HASH=${GITHUB_SHA::7}
+          GIT_URL=$(echo "${GITHUB_SERVER_URL}" | awk -F/ '{print $3}' | sed 's/\/*$//')
+          GIT_URL=$(echo "$GIT_URL" | sed 's/github\.com/ghcr\.io/g')   # GIT_URL switch to ghcr.io registry for GitHub
+          GIT_REPO=${GITHUB_REPOSITORY,,}
+          GIT_REPO_SHORT=${GIT_REPO#*/}
+          GIT_REPO_SHORT=${GIT_REPO_SHORT#"docker-"}
+          DOCKER_REPO=${{ vars.DOCKER_USERNAME }}/${GIT_REPO_SHORT}
+          REDHAT_QUAY_REPO=${{ vars.REDHAT_QUAY_USERNAME }}/${GIT_REPO_SHORT}
+
+          echo "ENVs: BUILD_DATE=${BUILD_DATE}, BUILD_DATE_NUMERIC=${BUILD_DATE_NUMERIC}, COMMIT_HASH=${COMMIT_HASH}, GIT_URL=${GIT_URL}, GIT_REPO=${GIT_REPO}"
+
+          # Set output to action <https://docs.github.com/en/actions/writing-workflows/choosing-what-your-workflow-does/passing-information-between-jobs>
+          echo "build_date=${BUILD_DATE}" >> "$GITHUB_OUTPUT"
+          echo "build_date_numeric=${BUILD_DATE_NUMERIC}" >> "$GITHUB_OUTPUT"
+          echo "commit_hash=${COMMIT_HASH}" >> "$GITHUB_OUTPUT"
+          echo "git_url=${GIT_URL}" >> "$GITHUB_OUTPUT"
+          echo "git_repo=${GIT_REPO}" >> "$GITHUB_OUTPUT"
+          echo "docker_repo=${DOCKER_REPO}" >> "$GITHUB_OUTPUT"
+          echo "redhat_quay_repo=${REDHAT_QUAY_REPO}" >> "$GITHUB_OUTPUT"
+
+          # Set ENVs to action <https://docs.github.com/en/actions/writing-workflows/choosing-what-your-workflow-does/store-information-in-variables#using-the-env-context-to-access-environment-variable-values>
+          echo "commit_hash=${COMMIT_HASH}" >> "$GITHUB_ENV"
+
+          # TOKEN workarround for Gitea/Forgejo
+          if [[ $GIT_URL == "github.com" || $GIT_URL == "ghcr.io" ]]; then GIT_REGISTRY_TOKEN="${{ secrets.GITHUB_TOKEN }}"; else GIT_REGISTRY_TOKEN="${{ secrets.GIT_USER_PASSWD }}"; fi
+          echo "git_registry_token=${GIT_REGISTRY_TOKEN}" >> "$GITHUB_OUTPUT"
+          # add "GIT_USER_PASSWD" to Settings->Actions->Secrets in Repository,
+          # because ${{ secrets.GITHUB_TOKEN }}, ${GITHUB_TOKEN}, ${{ github.token }} or ${{ env.GITHUB_TOKEN }} not working :-(
+          # see: https://github.com/go-gitea/gitea/issues/23642 for ${{ secrets.GITEA_TOKEN}} and other.
+
+      #- name: hadolint
+      #  uses: hadolint/hadolint-action@master
+      #  with:
+      #    dockerfile: ./Dockerfile
+
+      # The Dockerfile has no RUN instructions (COPY only), so QEMU is not strictly
+      # required; kept for future RUN steps.
+      - name: Set up QEMU
+        id: qemu
+        uses: docker/setup-qemu-action@v4
+        with:
+          image: tonistiigi/binfmt:latest
+          platforms: all
+
+      - name: Set up Docker Buildx
+        id: buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Login to GIT Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ steps.script.outputs.git_url }}
+          username: ${{ github.repository_owner }}
+          password: ${{ steps.script.outputs.git_registry_token }} # ${{ secrets.GITHUB_TOKEN }}
+
+      #- name: Login to DockerHub Container Registry
+      #  uses: docker/login-action@v4
+      #  with:
+      #    registry: docker.io
+      #    username: ${{ vars.DOCKER_USERNAME }}
+      #    password: ${{ secrets.DOCKER_PASSWORD }}
+
+      #- name: Login to RED HAT Quay.io Container Registry
+      #  uses: docker/login-action@v4
+      #  with:
+      #    registry: quay.io
+      #    username: ${{ vars.REDHAT_QUAY_USERNAME }}
+      #    password: ${{ secrets.REDHAT_QUAY_PASSWORD }}
+
+      - name: Build
+        uses: docker/build-push-action@v7
+        with:
+          builder: ${{ steps.buildx.outputs.name }}
+          context: .
+          file: ./Dockerfile
+          platforms: linux/amd64,linux/arm64,linux/arm/v7,linux/ppc64le,linux/riscv64,linux/s390x,linux/386
+          pull: true
+          push: true
+          target: production
+          build-args: |
+            BUILD_DATE=${{steps.script.outputs.build_date}}
+            VCS_REF=${{steps.script.outputs.commit_hash}}
+            VERSION=${{steps.script.outputs.build_date}}.${{steps.script.outputs.commit_hash}}
+          tags: |
+            ${{steps.script.outputs.git_url}}/${{steps.script.outputs.git_repo}}:latest
+            ${{steps.script.outputs.git_url}}/${{steps.script.outputs.git_repo}}:${{steps.script.outputs.commit_hash}}
+         #   docker.io/${{steps.script.outputs.docker_repo}}:latest
+         #   quay.io/${{steps.script.outputs.redhat_quay_repo}}:latest
+
+      #- name: Docker Hub Description
+      #  uses: peter-evans/dockerhub-description@v5
+      #  with:
+      #    username: ${{ vars.DOCKER_USERNAME }}
+      #    password: ${{ secrets.DOCKER_PASSWORD }}
+      #    repository: ${{steps.script.outputs.docker_repo}}
+      #    short-description: ${{ github.event.repository.description }}
+      #    readme-filepath: README.md

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<meta name="robots" content="index, follow" />
+	<meta name="description" content="Unofficial, client-side view of the menus of the Studierendenwerk Mainz canteens (Mensa) — by day, week or all published days. German / English." />
+	<!-- Only same-origin resources: app.js, style.css and Speiseplan.xml. -->
+	<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'" />
+	<meta name="referrer" content="no-referrer" />
+	<meta name="color-scheme" content="light dark" />
+	<!-- Inline SVG favicon (plate with fork and knife). -->
+	<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke='%2322c55e' stroke-width='2.5' stroke-linecap='round'%3E%3Ccircle cx='16' cy='16' r='8'/%3E%3Cpath d='M4 5v8M2.5 5v5a1.5 1.5 0 0 0 3 0V5M4 13v14M28 5c-2 2-2 7 0 9v13'/%3E%3C/g%3E%3C/svg%3E" />
+	<title data-i18n="title">Mainz Canteen Menu</title>
+	<!--
+		Static, client-side single-page app (HTML + CSS + JavaScript, no build step).
+		It loads "Speiseplan.xml" from the SAME origin (relative URL) and renders it.
+		The XML file is provided either by a reverse proxy (see nginx template in
+		the repository) or as a static copy (e.g. GitHub/GitLab Pages).
+	-->
+	<link rel="stylesheet" href="style.css" />
+	<script src="app.js" defer></script>
+</head>
+<body>
+	<div class="container">
+		<header class="page-header">
+			<div>
+				<h1 data-i18n="title">Mainz Canteen Menu</h1>
+				<p class="subtitle" data-i18n="subtitle">Unofficial view of the Studierendenwerk Mainz menus</p>
+			</div>
+			<select class="lang" id="langSelect" aria-label="Language"></select>
+		</header>
+
+		<nav class="views" aria-label="View">
+			<button type="button" data-view="day" data-i18n="viewDay">Day</button>
+			<button type="button" data-view="week" data-i18n="viewWeek">Week</button>
+			<button type="button" data-view="all" data-i18n="viewAll">All days</button>
+		</nav>
+
+		<div class="toolbar" id="toolbar">
+			<button type="button" class="nav-btn" id="prevBtn" aria-label="Previous">&#8249;</button>
+			<div class="period" id="periodLabel" aria-live="polite"></div>
+			<button type="button" class="nav-btn" id="nextBtn" aria-label="Next">&#8250;</button>
+			<button type="button" class="today-btn" id="todayBtn" data-i18n="today">Today</button>
+		</div>
+
+		<div class="chips day-chips" id="dayChips"></div>
+
+		<section class="mensa-select" aria-labelledby="mensaSelectTitle">
+			<span class="label" id="mensaSelectTitle" data-i18n="mensen">Canteens</span>
+			<div class="chips" id="mensaChips"></div>
+		</section>
+
+		<details class="card filters" id="filters">
+			<summary><span data-i18n="filters">Filters</span> <span class="filter-count" id="filterCount"></span></summary>
+			<div class="filter-row">
+				<label for="dietSelect" data-i18n="diet">Diet</label>
+				<select id="dietSelect">
+					<option value="all" data-i18n="dietAll">All dishes</option>
+					<option value="veggie" data-i18n="dietVeggie">Vegetarian</option>
+					<option value="vegan" data-i18n="dietVegan">Vegan</option>
+				</select>
+			</div>
+			<div class="filter-block">
+				<span class="label" data-i18n="exclude">Exclude dishes containing</span>
+				<div class="exclude-grid" id="excludeList"></div>
+			</div>
+			<button type="button" class="secondary" id="resetFilters" data-i18n="resetFilters">Reset filters</button>
+		</details>
+
+		<main id="content" aria-live="polite">
+			<p class="status" data-i18n="loading">Loading menu …</p>
+		</main>
+
+		<details class="card legend">
+			<summary data-i18n="legend">Additives &amp; allergens</summary>
+			<p class="muted" data-i18n="priceNote">Prices: students / non-students.</p>
+			<dl class="legend-list" id="legendList"></dl>
+		</details>
+
+		<footer>
+			<div>
+				<span data-i18n="dataSource">Data source</span>:
+				<a href="https://www.studierendenwerk-mainz.de/essentrinken/speiseplan2" rel="noopener noreferrer">Studierendenwerk Mainz</a>
+				<span id="dataAsOf"></span>
+			</div>
+			<div data-i18n="disclaimer">All information without guarantee. Please check the official menu and the labelling at the counter.</div>
+			<a class="source-link" href="https://github.com/Tob1as/mainz-mensa-speiseplan" rel="noopener noreferrer">
+				<!-- SOURCE_ICON --><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><!-- /SOURCE_ICON -->
+				<span data-i18n="source">Source code</span>
+			</a>
+			<!-- LEGAL_LINKS -->
+		</footer>
+	</div>
+</body>
+</html>
