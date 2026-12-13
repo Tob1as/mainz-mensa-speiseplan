@@ -202,6 +202,7 @@ Beide erzeugen für dieselbe XML byte-identisches JSON (außer `generated` / `so
 | `.github/workflows/build_docker_images.yaml` | Docker-Image-Build (GitHub Container Registry) |
 | `.gitlab-ci.yml` | GitLab Container Registry (Job `docker`) und GitLab Pages (Job `pages`) |
 | `extras/` | XML → JSON-Umwandler (Python, PHP), nicht Teil der App/des Images |
+| `assets/` | App-Icon als SVG und PNG (16–512 px), z. B. für READMEs; gleiche Zeichnung wie das eingebettete Favicon; neu erzeugen mit `assets/make-icons.sh` |
 
 ## Hinweise zu den Daten
 
@@ -212,8 +213,13 @@ Beide erzeugen für dieselbe XML byte-identisches JSON (außer `generated` / `so
 * Interne Zeilen (leerer Text, Veranstaltungen, Warenabschreibungen, Vorbereitungslisten) werden ausgeblendet.
 * `MENUEKENNZTEXT` „Glutenfrei“/„Lak-frei“ ist nicht zuverlässig, daher werden nur
   „Veggi“/„Vegan“ verwendet; Allergene kommen aus `ZSNUMMERN`.
-* Preise werden so angezeigt, wie sie in der XML stehen. Bei Wiegegerichten enthält die XML
-  ohne Einheit den **Kilopreis**: Salatbuffet (`Z_Salatbuffet`, `TYP` 401) und Eintopf
-  (`Y_Eintopf`, `TYP` 102) der von der Zentralküche belieferten Mensen
-  (`MENSA="Küche Zentralmensa"`). Die offizielle Webseite teilt sie durch 10 und zeigt
-  „pro 100g“. In Bingen ist der Eintopf ein Portionspreis.
+* Bei Wiegegerichten enthält die XML ohne Einheit den **Kilopreis**: Salatbuffet
+  (`Z_Salatbuffet`, `TYP` 401) und Eintopf (`Y_Eintopf`, `TYP` 102) der von der Zentralküche
+  belieferten Mensen (`MENSA="Küche Zentralmensa"`). Wie die offizielle Webseite teilt die App
+  sie durch 10 und zeigt sie „je 100 g“ an (`perKg` in `html/app.js`). In Bingen ist der
+  Eintopf ein Portionspreis. XML und JSON der Extras behalten die Kilopreise.
+* Salatbuffet (`TYP` 401 oder `SPEISE` mit „Salatbuffet“): `ZSNUMMERN` umfasst alle
+  Bestandteile inkl. Fleisch-Toppings (`S`, `R`), `MENUEKENNZTEXT` enthält kein „Veggi“/„Vegan“.
+  Da man es sich selbst zusammenstellt, zeigt die App statt Fleisch-/Fisch-Symbolen das Symbol
+  „vegetarisch / vegan möglich“ mit Hinweis, und weder Ernährungsfilter noch Fleisch-Ausschlüsse (`S`, `G`, `R`)
+  blenden es aus. Allergen-Ausschlüsse (inkl. `Fi`) gelten weiterhin.

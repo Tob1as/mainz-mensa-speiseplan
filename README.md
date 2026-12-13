@@ -1,4 +1,4 @@
-# Mainz Mensa Speiseplan
+# <img src="assets/icon.svg" alt="" width="40" height="40" align="top"> Mainz Mensa Speiseplan
 
 English | [Deutsch](README.de.md)
 

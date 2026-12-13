@@ -239,6 +239,8 @@ details > summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
 .badge.meat { color: var(--meat); }
 .badge.fish { color: var(--fish); }
 .badge.soldout { color: var(--danger); }
+.badge.buffet { color: var(--veggie); }
+.dish-hint { margin: 2px 0; font-size: 0.8rem; color: var(--muted); font-style: italic; }
 
 .codes { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 2px; }
 .codes abbr {
@@ -255,6 +257,7 @@ details > summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
 .prices { display: flex; flex-direction: column; align-items: flex-end; white-space: nowrap; }
 .price-student { font-weight: 700; }
 .price-staff { font-size: 0.8rem; color: var(--muted); }
+.price-unit { font-size: 0.7rem; color: var(--muted); }
 
 /* Legend */
 .legend-list {

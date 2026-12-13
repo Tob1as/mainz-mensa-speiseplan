@@ -46,6 +46,19 @@ function locationKey(verbrauchsort, typ) {
 // Internal rows (catering events, write-offs, kitchen preparation lists).
 const IGNORED_COUNTERS = /^(Veranstaltung|Warenabschreibung|Auswahltheke)/i;
 
+// Salad buffet (self-service, composed by the guest): the XML codes cover all
+// components (incl. meat toppings), so it gets a hint instead of meat/fish
+// badges and is not hidden by the diet / meat filters (allergens still apply).
+const SALAD_BUFFET_TYP = 401;
+const SALAD_BUFFET_NAME = /salatbuffet/i;
+const MEAT_CODES = ["S", "G", "R"];
+
+// Weighed dishes: the XML price is per kg (without unit). Like the official
+// website, the app shows it per 100 g. Salad buffet and the stew of the
+// canteens supplied by the central kitchen (in Bingen the stew is a portion).
+const STEW_TYP = 102;
+const CENTRAL_KITCHEN = "Küche Zentralmensa";
+
 // Additives / allergens (legend of the official website).
 const CODES = {
 	"1": { de: "Farbstoffe", en: "colourings" },
@@ -120,9 +133,11 @@ const i18n = {
 		noMensaSelected: "No canteen selected.",
 		noneSelectedDay: "The selected canteens have no menu on this day.",
 		holiday: "Public holiday", todayMark: "today", week: "Week",
-		students: "Students", staff: "Non-students", priceNA: "n/a",
+		students: "Students", staff: "Non-students", priceNA: "n/a", per100g: "per 100 g",
 		priceNote: "Prices: students / non-students.",
 		soldOut: "Sold out",
+		saladBuffet: "vegetarian / vegan possible",
+		saladBuffetHint: "Salad buffet to compose yourself. The labelling covers all components (incl. meat toppings).",
 		vegan: "Vegan", veggie: "Vegetarian", beef: "Beef", pork: "Pork", poultry: "Poultry", fish: "Fish",
 		protein: "protein", fat: "fat", carbs: "carbs", fibre: "fibre",
 		legend: "Additives & allergens",
@@ -154,9 +169,11 @@ const i18n = {
 		noMensaSelected: "Keine Mensa ausgewählt.",
 		noneSelectedDay: "Die ausgewählten Mensen haben an diesem Tag kein Angebot.",
 		holiday: "Feiertag", todayMark: "heute", week: "KW",
-		students: "Studierende", staff: "Nicht-Studierende", priceNA: "k. A.",
+		students: "Studierende", staff: "Nicht-Studierende", priceNA: "k. A.", per100g: "je 100 g",
 		priceNote: "Preise: Studierende / Nicht-Studierende.",
 		soldOut: "Ausverkauft",
+		saladBuffet: "vegetarisch / vegan möglich",
+		saladBuffetHint: "Salatbuffet zum Selbstzusammenstellen. Die Kennzeichnung gilt für alle Bestandteile (inkl. Fleisch-Toppings).",
 		vegan: "Vegan", veggie: "Vegetarisch", beef: "Rind", pork: "Schwein", poultry: "Geflügel", fish: "Fisch",
 		protein: "Eiweiß", fat: "Fett", carbs: "Kohlenhydrate", fibre: "Ballaststoffe",
 		legend: "Zusatzstoffe & Allergene",
@@ -351,6 +368,7 @@ function parseXml(text) {
 		seen.add(key);
 		const flags = a("MENUEKENNZTEXT").split(",").map(s => s.trim().toLowerCase());
 		const codes = a("ZSNUMMERN").split(",").map(s => s.trim()).filter(Boolean);
+		const saladBuffet = typ === SALAD_BUFFET_TYP || SALAD_BUFFET_NAME.test(counter);
 		items.push({
 			date, loc, typ,
 			counter: counter.replace(/^[A-Z]_/, ""), // "Y_Eintopf" -> "Eintopf"
@@ -359,6 +377,8 @@ function parseXml(text) {
 			codes,
 			vegan: flags.includes("vegan"),
 			veggie: flags.includes("veggi") || flags.includes("vegan"),
+			saladBuffet,
+			perKg: saladBuffet || (typ === STEW_TYP && cleanText(a("MENSA")) === CENTRAL_KITCHEN),
 			student: parsePrice(a("STUDIERENDE")),
 			staff: parsePrice(a("BEDIENSTETE")),
 			nutrition: parseNutrition(a("REZHINWEISE")),
@@ -479,9 +499,12 @@ function emptyReason(iso) {
 }
 
 function passesFilter(it) {
-	if (state.diet === "vegan" && !it.vegan) return false;
-	if (state.diet === "veggie" && !it.veggie) return false;
-	for (const c of it.codes) if (state.exclude.has(c)) return false;
+	if (state.diet === "vegan" && !it.vegan && !it.saladBuffet) return false;
+	if (state.diet === "veggie" && !it.veggie && !it.saladBuffet) return false;
+	for (const c of it.codes) {
+		if (it.saladBuffet && MEAT_CODES.includes(c)) continue; // meat is optional at the buffet
+		if (state.exclude.has(c)) return false;
+	}
 	return true;
 }
 
@@ -489,10 +512,14 @@ function renderDish(it) {
 	const badges = [];
 	if (it.vegan) badges.push(el("span", { class: "badge vegan", text: t("vegan") }));
 	else if (it.veggie) badges.push(el("span", { class: "badge veggie", text: t("veggie") }));
-	if (it.codes.includes("R")) badges.push(el("span", { class: "badge meat", text: t("beef") }));
-	if (it.codes.includes("S")) badges.push(el("span", { class: "badge meat", text: t("pork") }));
-	if (it.codes.includes("G")) badges.push(el("span", { class: "badge meat", text: t("poultry") }));
-	if (it.codes.includes("Fi")) badges.push(el("span", { class: "badge fish", text: t("fish") }));
+	if (it.saladBuffet) {
+		badges.push(el("span", { class: "badge buffet", text: t("saladBuffet") }));
+	} else {
+		if (it.codes.includes("R")) badges.push(el("span", { class: "badge meat", text: t("beef") }));
+		if (it.codes.includes("S")) badges.push(el("span", { class: "badge meat", text: t("pork") }));
+		if (it.codes.includes("G")) badges.push(el("span", { class: "badge meat", text: t("poultry") }));
+		if (it.codes.includes("Fi")) badges.push(el("span", { class: "badge fish", text: t("fish") }));
+	}
 	if (it.soldOut) badges.push(el("span", { class: "badge soldout", text: t("soldOut") }));
 
 	const codes = it.codes.length
@@ -512,14 +539,21 @@ function renderDish(it) {
 		el("div", { class: "dish-main" },
 			el("div", { class: "dish-head" }, el("span", { class: "counter", text: it.counter }), badges),
 			el("p", { class: "dish-text", text: lang === "de" ? it.de : it.en }),
+			it.saladBuffet ? el("p", { class: "dish-hint", text: t("saladBuffetHint") }) : null,
 			codes,
 			nutrition
 		),
 		el("div", { class: "prices", title: `${t("students")} / ${t("staff")}` },
-			el("span", { class: "price-student", text: fmtPrice(it.student) }),
-			el("span", { class: "price-staff", text: fmtPrice(it.staff) })
+			el("span", { class: "price-student", text: fmtPrice(per100g(it.student, it.perKg)) }),
+			el("span", { class: "price-staff", text: fmtPrice(per100g(it.staff, it.perKg)) }),
+			it.perKg ? el("span", { class: "price-unit", text: t("per100g") }) : null
 		)
 	);
+}
+
+// XML per-kg price -> price per 100 g (display only).
+function per100g(value, perKg) {
+	return perKg && value !== null ? value / 10 : value;
 }
 
 // Renders one day. mode "day": single-day view (shows closed canteens too);

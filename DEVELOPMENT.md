@@ -199,6 +199,7 @@ cleanup in `html/app.js` changes, update both converters too.
 | `.github/workflows/build_docker_images.yaml` | Docker image build (GitHub Container Registry) |
 | `.gitlab-ci.yml` | GitLab container registry (job `docker`) and GitLab Pages (job `pages`) |
 | `extras/` | XML → JSON converters (Python, PHP), not part of the app/image |
+| `assets/` | app icon as SVG and PNG (16–512 px), e.g. for READMEs; same drawing as the inline favicon; regenerate with `assets/make-icons.sh` |
 
 ## Data notes
 
@@ -209,8 +210,13 @@ cleanup in `html/app.js` changes, update both converters too.
 * Internal rows (empty text, catering events, write-offs, preparation lists) are hidden.
 * `MENUEKENNZTEXT` "Glutenfrei"/"Lak-frei" is not reliable, so only "Veggi"/"Vegan"
   are used; allergens come from `ZSNUMMERN`.
-* Prices are shown as given in the XML. For weighed dishes the XML contains the price
-  **per kg** without any unit: salad buffet (`Z_Salatbuffet`, `TYP` 401) and stew
-  (`Y_Eintopf`, `TYP` 102) of the canteens supplied by the central kitchen
-  (`MENSA="Küche Zentralmensa"`). The official website divides them by 10 and shows
-  "pro 100g". In Bingen the stew is a portion price.
+* For weighed dishes the XML contains the price **per kg** without any unit: salad buffet
+  (`Z_Salatbuffet`, `TYP` 401) and stew (`Y_Eintopf`, `TYP` 102) of the canteens supplied by
+  the central kitchen (`MENSA="Küche Zentralmensa"`). Like the official website, the app
+  divides them by 10 and shows them "per 100 g" (`perKg` in `html/app.js`). In Bingen the
+  stew is a portion price. The XML and the JSON of the extras keep the per-kg values.
+* Salad buffet (`TYP` 401 or `SPEISE` containing "Salatbuffet"): `ZSNUMMERN` covers all
+  components incl. meat toppings (`S`, `R`), and `MENUEKENNZTEXT` has no "Veggi"/"Vegan".
+  As guests compose it themselves, the app shows a badge "vegetarian / vegan possible" with a
+  hint instead of meat/fish badges, and the diet filter and the meat exclusions (`S`, `G`, `R`) do not hide
+  it. Allergen exclusions (incl. `Fi`) still apply.
