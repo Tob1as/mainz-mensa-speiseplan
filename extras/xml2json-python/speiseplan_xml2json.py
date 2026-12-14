@@ -13,7 +13,15 @@ Usage:
     # in the Pages build (ci/build-pages.sh) it could run after the download:
     python3 speiseplan_xml2json.py -i "$OUTPUT_DIR/Speiseplan.xml" -o "$OUTPUT_DIR/Speiseplan.json"
 
-Exit codes: 0 ok, 1 download/read error, 2 usage error (argparse), 3 invalid XML / unexpected format.
+Exit codes: 0 ok, 1 download/read error, 2 usage error (argparse), 3 invalid XML / unexpected format,
+4 locations file missing/invalid.
+
+The canteens (id, name, display order, optional extra fields) come from
+extras/locations.json, shared with the PHP version; see --locations.
+
+A JSON document is always available: on errors an existing output file (-o) is kept,
+otherwise a document with "status": "error", "error": "menu not available", the
+locations and an empty "dishes" list is written (same output as the PHP version).
 
 The cleanup follows html/app.js (parseXml): ISO dates, numeric prices,
 internal rows and duplicates removed, codes as list, Mensa-Blitz split
@@ -35,19 +43,12 @@ USER_AGENT = "mainz-mensa-speiseplan (python xml2json)"
 MAX_BYTES = 10 * 1024 * 1024  # upstream is ~0.3 MB; protects against huge responses
 TIMEOUT = 30
 SCHEMA_VERSION = 1
+ERROR_MESSAGE = "menu not available"
 
-# Canteens in display order (VERBRAUCHSORT; "446b" = Mensa-Blitz, see location_key()).
-LOCATIONS = [
-    ("310", "Zentralmensa"),
-    ("312", "Mensaria"),
-    ("370", "Mensa Bambus"),
-    ("425", "Mensa ReWi"),
-    ("340", "Mensa K3"),
-    ("360", "Mensa Bingen"),
-    ("446b", "Mensa-Blitz"),
-    ("446", "Food-Truck"),
-    ("447", "Döner-Mobil"),
-]
+# Canteens in display order: maintained only in extras/locations.json (shared with the
+# PHP version). "446b" = Mensa-Blitz, see location_key(). Default path: next to this
+# script's directory (repository layout), override with --locations or LOCATIONS_FILE.
+LOCATIONS_FILE_DEFAULT = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "locations.json")
 
 # Internal rows: catering events, write-offs, kitchen preparation lists.
 IGNORED_COUNTERS = re.compile(r"^(Veranstaltung|Warenabschreibung|Auswahltheke)", re.IGNORECASE)
@@ -63,6 +64,35 @@ NUTRITION_KEYS = {"kj": "kj", "kcal": "kcal", "e": "protein_g", "f": "fat_g", "k
 
 class FormatError(Exception):
     """The XML is not the expected menu format."""
+
+
+class LocationsError(Exception):
+    """The locations file is missing or invalid (installation/configuration error)."""
+
+
+def load_locations(path=None):
+    """Reads the locations file: JSON array of objects with string "id" and "name", in
+    display order. Additional fields are copied unchanged into the JSON output.
+    Checks and messages are the same as in the PHP version."""
+    path = os.path.normpath(path or os.environ.get("LOCATIONS_FILE") or LOCATIONS_FILE_DEFAULT)
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except OSError as e:
+        raise LocationsError(f"locations file: cannot read {path}: {e.strerror or e}") from e
+    except ValueError as e:  # JSONDecodeError, UnicodeDecodeError
+        raise LocationsError(f"locations file: invalid JSON in {path}: {e}") from e
+    if not isinstance(data, list) or not data:
+        raise LocationsError(f"locations file: expected a non-empty JSON array ({path})")
+    ids = set()
+    for i, loc in enumerate(data):
+        if not (isinstance(loc, dict) and isinstance(loc.get("id"), str) and loc["id"]
+                and isinstance(loc.get("name"), str)):
+            raise LocationsError(f'locations file: entry {i} needs string "id" and "name" ({path})')
+        if loc["id"] in ids:
+            raise LocationsError(f"locations file: duplicate id {loc['id']} ({path})")
+        ids.add(loc["id"])
+    return data
 
 
 def fetch(url):
@@ -127,8 +157,11 @@ def parse_date(s):
         return None
 
 
-def convert(xml_bytes, source_url=None, last_modified=None):
-    """Parses the XML and returns the JSON document (dict)."""
+def convert(xml_bytes, source_url=None, last_modified=None, locations=None):
+    """Parses the XML and returns the JSON document (dict).
+    locations: result of load_locations() (default: loaded from the default file)."""
+    if locations is None:
+        locations = load_locations()
     # xml.etree does not resolve external entities (no XXE); expat >= 2.4.1
     # (Python 3.9+) also limits entity expansion ("billion laughs").
     try:
@@ -180,8 +213,8 @@ def convert(xml_bytes, source_url=None, last_modified=None):
         })
 
     dishes.sort(key=lambda d: d["date"])  # stable: keeps the XML order within a day
-    known = {lid for lid, _ in LOCATIONS}
-    locations = [{"id": lid, "name": name} for lid, name in LOCATIONS]
+    known = {loc["id"] for loc in locations}
+    locations = list(locations)
     for lid in sorted({d["location"] for d in dishes} - known):
         locations.append({"id": lid, "name": None})
         warnings.append(f"unknown location: {lid}")
@@ -189,13 +222,37 @@ def convert(xml_bytes, source_url=None, last_modified=None):
 
     return {
         "version": SCHEMA_VERSION,
-        "generated": dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
+        "status": "ok",
+        "error": None,
+        "generated": now_utc(),
         "source": {"url": source_url, "lastModified": last_modified},
         "range": {"from": min(dates), "to": max(dates)} if dates else None,
         "locations": locations,
         "dishes": dishes,
         "stats": {"rows": len(dishes) + skipped, "dishes": len(dishes), "skipped": skipped},
         "warnings": warnings,
+    }
+
+
+def now_utc():
+    return dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def error_doc(source_url, locations):
+    """JSON document if no menu is available: same structure, no dishes, status "error".
+    The message is generic (details go to stderr) and identical to the PHP version.
+    locations: from load_locations(), [] if the locations file itself is the problem."""
+    return {
+        "version": SCHEMA_VERSION,
+        "status": "error",
+        "error": ERROR_MESSAGE,
+        "generated": now_utc(),
+        "source": {"url": source_url, "lastModified": None},
+        "range": None,
+        "locations": list(locations),
+        "dishes": [],
+        "stats": {"rows": 0, "dishes": 0, "skipped": 0},
+        "warnings": [],
     }
 
 
@@ -209,9 +266,13 @@ def main():
     p.add_argument("--source-url", help="value for source.url (default: the URL or input file)")
     p.add_argument("--last-modified", help="value for source.lastModified, e.g. the Last-Modified "
                    "header of a separate download (default: from the download, none for -i)")
+    p.add_argument("--locations", metavar="FILE", help="locations file (default: $LOCATIONS_FILE "
+                   "or ../locations.json relative to this script)")
     args = p.parse_args()
 
+    locations = []
     try:
+        locations = load_locations(args.locations)
         if args.input:
             with open(args.input, "rb") as f:
                 xml_bytes, source, last_modified = f.read(MAX_BYTES + 1), args.input, None
@@ -220,13 +281,25 @@ def main():
         else:
             xml_bytes, last_modified = fetch(args.url)
             source = args.url
-        doc = convert(xml_bytes, args.source_url or source, args.last_modified or last_modified)
+        doc = convert(xml_bytes, args.source_url or source, args.last_modified or last_modified, locations)
+        rc = 0
+    except LocationsError as e:
+        print(f"ERROR: {e}", file=sys.stderr)
+        doc, rc = None, 4
     except (urllib.error.URLError, TimeoutError, OSError) as e:
         print(f"ERROR: download/read failed: {e}", file=sys.stderr)
-        return 1
+        doc, rc = None, 1
     except FormatError as e:
         print(f"ERROR: {e}", file=sys.stderr)
-        return 3
+        doc, rc = None, 3
+
+    if doc is None:
+        # Keep an existing output file (older menu is better than none), otherwise
+        # output a JSON document with status "error" (the JSON is always available).
+        if args.output and os.path.exists(args.output):
+            print(f"{args.output}: kept (not overwritten)", file=sys.stderr)
+            return rc
+        doc = error_doc(args.source_url or args.input or args.url, locations)
 
     for w in doc["warnings"]:
         print(f"WARNING: {w}", file=sys.stderr)
@@ -240,7 +313,7 @@ def main():
             f.write(out + "\n")
         os.replace(tmp, args.output)
         s = doc["stats"]
-        print(f"{args.output}: {s['dishes']} dishes ({s['skipped']} rows skipped), "
+        print(f"{args.output}: status {doc['status']}, {s['dishes']} dishes ({s['skipped']} rows skipped), "
               f"range {doc['range']['from'] if doc['range'] else '-'} .. {doc['range']['to'] if doc['range'] else '-'}",
               file=sys.stderr)
     else:
@@ -248,7 +321,7 @@ def main():
             print(out)
         except BrokenPipeError:  # e.g. "| head"
             sys.stderr.close()
-    return 0
+    return rc
 
 
 if __name__ == "__main__":

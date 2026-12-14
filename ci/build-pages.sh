@@ -7,6 +7,8 @@
 #      deployed site) is used, otherwise the build fails
 #      + converts exactly this XML to $OUTPUT_DIR/Speiseplan.json
 #        (extras/xml2json-python, needs python3; skipped with a warning without it)
+#      + creates $OUTPUT_DIR/locations.geojson from extras/locations.json
+#        (extras/geojson-python, needs python3)
 #   3. injects Imprint / Privacy links into index.html (only if configured)
 #   4. publishes and fills legal/imprint.html + legal/privacy.html (only if configured)
 #   5. sets the "Source code" link (URL + GitHub/GitLab icon)
@@ -18,6 +20,8 @@
 #   OUTPUT_DIR           output directory (default: public)
 #   SPEISEPLAN_XML_URL   upstream XML (default: Studierendenwerk Mainz)
 #   FALLBACK_XML_URL     used if the upstream download fails
+#   PAGES_URL            base URL of the deployed site; "source" of locations.geojson
+#                        becomes $PAGES_URL/Speiseplan.json (otherwise null)
 #   IMPRINT_URL          footer link "Imprint" (e.g. imprint.html or external URL)
 #   PRIVACY_URL          footer link "Privacy" (e.g. privacy.html or external URL)
 #   IMPRINT_NAME IMPRINT_STREET IMPRINT_ZIP IMPRINT_CITY IMPRINT_COUNTRY
@@ -37,6 +41,7 @@ cd "$(dirname "$0")/.."
 OUTPUT_DIR="${OUTPUT_DIR:-public}"
 SPEISEPLAN_XML_URL="${SPEISEPLAN_XML_URL:-https://www.studierendenwerk-mainz.de/speiseplan/Speiseplan.xml}"
 FALLBACK_XML_URL="${FALLBACK_XML_URL:-}"
+PAGES_URL="${PAGES_URL:-}"
 SOURCE_URL="${SOURCE_URL:-}"
 SOURCE_ICON="${SOURCE_ICON:-github}"
 USER_AGENT="mainz-mensa-speiseplan (Pages build)"
@@ -151,8 +156,11 @@ fi
 if command -v python3 >/dev/null 2>&1; then
 	python3 extras/xml2json-python/speiseplan_xml2json.py -i "$xml" -o "$OUTPUT_DIR/Speiseplan.json" \
 		--source-url "$SPEISEPLAN_XML_URL" ${xml_last_modified:+--last-modified "$xml_last_modified"}
+	# GeoJSON of the locations (same data as "locations" in Speiseplan.json)
+	python3 extras/geojson-python/speiseplan_geojson.py -i extras/locations.json \
+		-o "$OUTPUT_DIR/locations.geojson" ${PAGES_URL:+--source-url "${PAGES_URL%/}/Speiseplan.json"}
 else
-	warn "python3 not found, Speiseplan.json is not generated"
+	warn "python3 not found, Speiseplan.json and locations.geojson are not generated"
 fi
 
 # --- 3. Imprint / Privacy links in index.html ---------------------------------

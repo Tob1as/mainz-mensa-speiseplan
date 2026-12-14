@@ -10,6 +10,8 @@ on:
       - "legal/**"
       - "ci/build-pages.sh"
       - "extras/xml2json-python/speiseplan_xml2json.py"
+      - "extras/geojson-python/speiseplan_geojson.py"
+      - "extras/locations.json"
       - ".github/workflows/deploy_pages.yml"
   # Refresh the menu XML once a day at 08:30 Europe/Berlin. GitHub cron only
   # knows UTC, so there is one entry per offset (CET = UTC+1, CEST = UTC+2);
@@ -90,6 +92,7 @@ jobs:
           OUTPUT_DIR: public
           SPEISEPLAN_XML_URL: ${{ vars.SPEISEPLAN_XML_URL }}
           FALLBACK_XML_URL: ${{ steps.pages.outputs.base_url }}/Speiseplan.xml
+          PAGES_URL: ${{ steps.pages.outputs.base_url }}
           IMPRINT_URL: ${{ vars.IMPRINT_URL }}
           PRIVACY_URL: ${{ vars.PRIVACY_URL }}
           IMPRINT_NAME: ${{ vars.IMPRINT_NAME }}

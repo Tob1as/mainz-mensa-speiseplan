@@ -1,6 +1,8 @@
 services:
   speiseplan-json:
-    build: .
+    build:
+      context: ..   # extras/ (index.php + locations.json)
+      dockerfile: xml2json-php/Dockerfile
     image: ghcr.io/tob1as/mainz-mensa-speiseplan:xml2json-php
     container_name: speiseplan-json
     restart: unless-stopped

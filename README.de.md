@@ -58,9 +58,21 @@ Die App lässt sich auch als statische Seite betreiben (GitHub / GitLab Pages), 
 
 ## Speiseplan als JSON
 
+Wird die App als statische Seite betrieben (Pages), stellt die Seite neben der App auch die
+Daten bereit, aktualisiert bei jeder Veröffentlichung (täglich):
+
+| Datei | Inhalt |
+|---|---|
+| `<Seite>/Speiseplan.xml` | Kopie der Speiseplan-XML des Studierendenwerks |
+| `<Seite>/Speiseplan.json` | derselbe Speiseplan als bereinigtes JSON, inklusive der Ausgabeorte |
+| `<Seite>/locations.geojson` | Standorte der Mensen als GeoJSON, z. B. für Karten |
+
 Du brauchst die Speiseplandaten als JSON für ein eigenes Projekt? Siehe die Extras:
 [extras/xml2json-python](extras/xml2json-python/README.de.md) (Skript) und
 [extras/xml2json-php](extras/xml2json-php/README.de.md) (Webdienst).
+Die Standorte der Mensen für Karten gibt es auch als GeoJSON:
+[extras/geojson-python](extras/geojson-python/README.de.md) (Skript) und
+[extras/geojson-php](extras/geojson-php/README.de.md) (Webdienst).
 
 ## Entwicklung
 

@@ -58,9 +58,21 @@ The app can also be hosted as a static site (GitHub / GitLab Pages), see
 
 ## Menu as JSON
 
+When the app is hosted as a static site (Pages), the site also provides the data next to
+the app, updated with every deployment (daily):
+
+| File | Content |
+|---|---|
+| `<site>/Speiseplan.xml` | copy of the menu XML of the Studierendenwerk |
+| `<site>/Speiseplan.json` | the same menu as cleaned-up JSON, including the canteen locations |
+| `<site>/locations.geojson` | canteen locations as GeoJSON, e.g. for maps |
+
 Need the menu data as JSON for your own project? See the extras:
 [extras/xml2json-python](extras/xml2json-python/README.md) (script) and
 [extras/xml2json-php](extras/xml2json-php/README.md) (web service).
+The canteen locations for maps are also available as GeoJSON:
+[extras/geojson-python](extras/geojson-python/README.md) (script) and
+[extras/geojson-php](extras/geojson-php/README.md) (web service).
 
 ## Development
 

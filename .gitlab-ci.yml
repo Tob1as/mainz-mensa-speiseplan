@@ -100,7 +100,7 @@ pages:
     - apk add --no-cache bash curl
   script:
     # If the upstream XML is not available, the currently deployed copy is reused.
-    - FALLBACK_XML_URL="${CI_PAGES_URL:+${CI_PAGES_URL}/Speiseplan.xml}" bash ci/build-pages.sh
+    - FALLBACK_XML_URL="${CI_PAGES_URL:+${CI_PAGES_URL}/Speiseplan.xml}" PAGES_URL="${CI_PAGES_URL:-}" bash ci/build-pages.sh
   artifacts:
     paths:
       - public
@@ -121,4 +121,6 @@ pages:
         - legal/**/*
         - ci/build-pages.sh
         - extras/xml2json-python/speiseplan_xml2json.py
+        - extras/geojson-python/speiseplan_geojson.py
+        - extras/locations.json
         - .gitlab-ci.yml

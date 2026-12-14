@@ -123,6 +123,9 @@ Verhalten:
 * GitHub deaktiviert zeitgesteuerte Workflows nach 60 Tagen ohne Aktivität im Repository
   (im Actions-Tab wieder aktivieren).
 * Auf Pages ist „Datenstand“ im Footer der Zeitpunkt der Veröffentlichung.
+* Neben `Speiseplan.xml` enthält die Seite `Speiseplan.json` und `locations.geojson`
+  (aus `extras/locations.json`; dessen `source` ist `PAGES_URL/Speiseplan.json`, von den
+  Workflows aus der Pages-URL gesetzt).
 
 Lokaler Build (benötigt bash, curl, optional python3): `bash ci/build-pages.sh` → `public/`.
 
@@ -183,9 +186,13 @@ Nicht Teil der Web-App/des Images; eigene READMEs und Tests:
 |---|---|
 | [extras/xml2json-python](extras/xml2json-python/README.de.md) | Python-Skript (nur Standardbibliothek): lädt oder liest die XML und schreibt eine JSON-Datei; optional Docker-Image |
 | [extras/xml2json-php](extras/xml2json-php/README.de.md) | einzelne PHP-Datei als Webdienst (Docker: `php:8-apache`) mit einstellbarem XML-/JSON-Cache und CORS |
+| [extras/geojson-python](extras/geojson-python/README.de.md) | eigenständiges Python-Skript: Standorte der Mensen aus `Speiseplan.json` / `locations.json` als GeoJSON (Pages: `locations.geojson`) |
+| [extras/geojson-php](extras/geojson-php/README.de.md) | dasselbe als eigenständige PHP-Datei / Webdienst (auch im xml2json-php-Image: `/geojson.php`) |
 
 Beide erzeugen für dieselbe XML byte-identisches JSON (außer `generated` / `source`).
-Ändert sich die Bereinigung in `html/app.js`, beide Umwandler mit anpassen.
+Ändert sich die Bereinigung in `html/app.js`, beide Umwandler mit anpassen. Die Ausgabeorte
+für beide Umwandler werden nur in [extras/locations.json](extras/locations.json) gepflegt
+(werden samt weiterer Felder in `locations` des JSON übernommen); die Web-App hat ihre eigene `LOCATIONS`-Liste.
 
 ## Dateien
 
@@ -196,18 +203,20 @@ Beide erzeugen für dieselbe XML byte-identisches JSON (außer `generated` / `so
 | `html/style.css` | Styles (hell / dunkel) |
 | `nginx/default.conf.template` | NGINX-Konfiguration (XML-Proxy + Cache), Umgebungsvariablen per `envsubst` |
 | `nginx/security-headers.conf` | Sicherheits-Header (CSP: nur gleicher Ursprung) |
-| `ci/build-pages.sh` | baut die Pages-Seite (`public/`): App + XML + optionale Rechtsseiten |
+| `ci/build-pages.sh` | baut die Pages-Seite (`public/`): App + XML + JSON + `locations.geojson` + optionale Rechtsseiten |
 | `legal/` | Impressum / Datenschutz, nur auf Pages veröffentlicht |
 | `.github/workflows/deploy_pages.yml` | Veröffentlichung auf GitHub Pages |
 | `.github/workflows/build_docker_images.yaml` | Docker-Image-Build (GitHub Container Registry) |
 | `.gitlab-ci.yml` | GitLab Container Registry (Job `docker`) und GitLab Pages (Job `pages`) |
-| `extras/` | XML → JSON-Umwandler (Python, PHP), nicht Teil der App/des Images |
-| `assets/` | App-Icon als SVG und PNG (16–512 px), z. B. für READMEs; gleiche Zeichnung wie das eingebettete Favicon; neu erzeugen mit `assets/make-icons.sh` |
+| `extras/` | XML → JSON-Umwandler und GeoJSON der Ausgabeorte (Python, PHP), nicht Teil der App/des Images |
+| `assets/` | App-Icon als SVG und PNG (16–512 px), z. B. für READMEs; gleiche Zeichnung wie das eingebettete Favicon; Foodtruck-Variante `icon-foodtruck*` (z. B. Kartenmarker für mobile Ausgabeorte); neu erzeugen mit `assets/make-icons.sh` |
 
 ## Hinweise zu den Daten
 
 * `VERBRAUCHSORT` ist die Mensa, `MENSA` nur die produzierende Küche.
-  Die Zuordnung zu Mensanamen steht in `LOCATIONS` (`html/app.js`).
+  Die Zuordnung zu Mensanamen steht in `LOCATIONS` (`html/app.js`) und in
+  `extras/locations.json` (JSON-Umwandler, zusätzlich mit Adresse, Koordinaten und dem
+  Café insgrüne ohne Speiseplan) – Namen und Reihenfolge gleich halten.
   Ort `446` enthält sowohl den Mensa-Blitz (`TYP` 500–599) als auch den Food-Truck.
   Unbekannte Orte werden als „Ausgabeort <Nummer>“ angezeigt.
 * Interne Zeilen (leerer Text, Veranstaltungen, Warenabschreibungen, Vorbereitungslisten) werden ausgeblendet.

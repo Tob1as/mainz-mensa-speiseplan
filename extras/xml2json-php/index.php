@@ -10,10 +10,13 @@
  *   XML_CACHE_TTL       seconds the downloaded XML is reused   (default 900, 0 = no cache)
  *   JSON_CACHE_TTL      seconds the generated JSON is reused   (default 900, 0 = no cache)
  *   CACHE_DIR           cache directory (default: <system temp>/speiseplan-cache)
+ *   LOCATIONS_FILE      canteen list (default: ../locations.json = extras/locations.json)
  *
  * If the upstream is not available (or returns invalid XML), an expired cached
  * XML/JSON is used instead (only if it exists, i.e. TTL > 0) and a warning is
- * added. Without any cache the response is HTTP 502.
+ * added. Without any cache the response is still HTTP 200 with a JSON document
+ * "status": "error", "error": "menu not available", the locations and no dishes
+ * (identical to the Python version).
  *
  * Output format: same as speiseplan_xml2json.py (version 1). The cleanup follows
  * html/app.js: ISO dates, numeric prices, internal rows and duplicates removed,
@@ -29,19 +32,12 @@ const USER_AGENT = 'mainz-mensa-speiseplan (php xml2json)';
 const MAX_BYTES = 10 * 1024 * 1024; // upstream is ~0.3 MB
 const TIMEOUT = 30;
 const SCHEMA_VERSION = 1;
+const ERROR_MESSAGE = 'menu not available';
 
-// Canteens in display order (VERBRAUCHSORT; "446b" = Mensa-Blitz, see location_key()).
-const LOCATIONS = [
-    '310' => 'Zentralmensa',
-    '312' => 'Mensaria',
-    '370' => 'Mensa Bambus',
-    '425' => 'Mensa ReWi',
-    '340' => 'Mensa K3',
-    '360' => 'Mensa Bingen',
-    '446b' => 'Mensa-Blitz',
-    '446' => 'Food-Truck',
-    '447' => 'Döner-Mobil',
-];
+// Canteens in display order: maintained only in extras/locations.json (shared with the
+// Python version). "446b" = Mensa-Blitz, see location_key(). Default path: next to this
+// file's directory (repository layout; Docker: /var/www/locations.json), override with
+// LOCATIONS_FILE.
 
 // Internal rows: catering events, write-offs, kitchen preparation lists.
 const IGNORED_COUNTERS = '/^(Veranstaltung|Warenabschreibung|Auswahltheke)/i';
@@ -61,6 +57,8 @@ const JSON_FLAGS = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESER
 final class FetchError extends RuntimeException {}
 /** Response is not the expected menu XML. */
 final class FormatError extends RuntimeException {}
+/** Locations file missing or invalid (installation/configuration error). */
+final class LocationsError extends RuntimeException {}
 
 // ---------------------------------------------------------------------------
 // Configuration
@@ -81,7 +79,7 @@ function env_ttl(string $name, int $default): int
 
 function config(): array
 {
-    $url = getenv('SPEISEPLAN_XML_URL') ?: DEFAULT_URL;
+    $url = configured_url();
     if (!preg_match('#^https?://#i', $url)) {
         throw new FetchError('SPEISEPLAN_XML_URL must start with http:// or https://');
     }
@@ -248,9 +246,13 @@ function parse_date(string $s): ?string
     return "$m[3]-$m[2]-$m[1]";
 }
 
-/** Parses the XML and returns the JSON document (array). */
-function convert(string $xml, ?string $sourceUrl, ?string $lastModified): array
+/**
+ * Parses the XML and returns the JSON document (array).
+ * $locations: result of load_locations() (default: loaded from the default file).
+ */
+function convert(string $xml, ?string $sourceUrl, ?string $lastModified, ?array $locations = null): array
 {
+    $locations ??= load_locations();
     // No LIBXML_NOENT: entities are not substituted, external entities are not
     // loaded (libxml >= 2.9); LIBXML_NONET forbids any network access.
     $prev = libxml_use_internal_errors(true);
@@ -326,11 +328,8 @@ function convert(string $xml, ?string $sourceUrl, ?string $lastModified): array
 
     usort($dishes, static fn ($x, $y) => strcmp($x['date'], $y['date'])); // stable since PHP 8.0
 
-    $locations = [];
-    foreach (LOCATIONS as $id => $name) {
-        $locations[] = ['id' => (string) $id, 'name' => $name];
-    }
-    $unknown = array_diff(array_unique(array_column($dishes, 'location')), array_map('strval', array_keys(LOCATIONS)));
+    $known = array_map(static fn ($l) => $l->id, $locations);
+    $unknown = array_diff(array_unique(array_column($dishes, 'location')), $known);
     sort($unknown);
     foreach ($unknown as $id) {
         $locations[] = ['id' => $id, 'name' => null];
@@ -339,6 +338,8 @@ function convert(string $xml, ?string $sourceUrl, ?string $lastModified): array
 
     return [
         'version' => SCHEMA_VERSION,
+        'status' => 'ok',
+        'error' => null,
         'generated' => gmdate('Y-m-d\TH:i:s\Z'),
         'source' => ['url' => $sourceUrl, 'lastModified' => $lastModified],
         'range' => $dishes ? ['from' => $dishes[0]['date'], 'to' => $dishes[count($dishes) - 1]['date']] : null,
@@ -349,6 +350,67 @@ function convert(string $xml, ?string $sourceUrl, ?string $lastModified): array
     ];
 }
 
+/**
+ * JSON document if no menu is available: same structure, no dishes, status "error".
+ * The message is generic (details go to the log) and identical to the Python version.
+ * $locations: from load_locations(), [] if the locations file itself is the problem.
+ */
+function error_doc(?string $sourceUrl, array $locations): array
+{
+    return [
+        'version' => SCHEMA_VERSION,
+        'status' => 'error',
+        'error' => ERROR_MESSAGE,
+        'generated' => gmdate('Y-m-d\TH:i:s\Z'),
+        'source' => ['url' => $sourceUrl, 'lastModified' => null],
+        'range' => null,
+        'locations' => $locations,
+        'dishes' => [],
+        'stats' => ['rows' => 0, 'dishes' => 0, 'skipped' => 0],
+        'warnings' => [],
+    ];
+}
+
+function configured_url(): string
+{
+    return getenv('SPEISEPLAN_XML_URL') ?: DEFAULT_URL;
+}
+
+/**
+ * Reads the locations file: JSON array of objects with string "id" and "name", in
+ * display order. Additional fields are copied unchanged into the JSON output (decoded
+ * as objects, so e.g. an empty {} stays {}). Checks and messages as in the Python version.
+ * @throws LocationsError
+ */
+function load_locations(?string $file = null): array
+{
+    $file = $file ?? (getenv('LOCATIONS_FILE') ?: dirname(__DIR__) . '/locations.json');
+    $raw = @file_get_contents($file);
+    if ($raw === false) {
+        throw new LocationsError("locations file: cannot read $file");
+    }
+    try {
+        $data = json_decode($raw, false, 512, JSON_THROW_ON_ERROR);
+    } catch (JsonException $e) {
+        throw new LocationsError("locations file: invalid JSON in $file: " . $e->getMessage());
+    }
+    if (!is_array($data) || !$data) {
+        throw new LocationsError("locations file: expected a non-empty JSON array ($file)");
+    }
+    $ids = [];
+    foreach ($data as $i => $loc) {
+        if (!($loc instanceof stdClass) || !is_string($loc->id ?? null) || $loc->id === ''
+            || !is_string($loc->name ?? null)) {
+            throw new LocationsError("locations file: entry $i needs string \"id\" and \"name\" ($file)");
+        }
+        if (isset($ids[$loc->id])) {
+            throw new LocationsError("locations file: duplicate id {$loc->id} ($file)");
+        }
+        $ids[$loc->id] = true;
+    }
+    return $data;
+}
+
 // ---------------------------------------------------------------------------
 // Cached pipeline: JSON cache -> XML cache -> download
 // ---------------------------------------------------------------------------
@@ -357,7 +419,7 @@ function convert(string $xml, ?string $sourceUrl, ?string $lastModified): array
  * Returns ['json' => string (compact), 'cache' => HIT|MISS|STALE, 'age' => seconds].
  * @throws FetchError|FormatError if no data is available at all
  */
-function get_json(array $cfg): array
+function get_json(array $cfg, array $locations): array
 {
     $jsonFile = $cfg['prefix'] . '.json';
     $xmlFile = $cfg['prefix'] . '.xml';
@@ -391,16 +453,16 @@ function get_json(array $cfg): array
         $status = 'MISS';
         try {
             if (is_fresh($xmlFile, $cfg['xml_ttl'])) {
-                $doc = convert((string) file_get_contents($xmlFile), $cfg['url'], $meta['lastModified'] ?? null);
+                $doc = convert((string) file_get_contents($xmlFile), $cfg['url'], $meta['lastModified'] ?? null, $locations);
                 $status = 'XML-HIT';
             } else {
                 $ims = ($cfg['xml_ttl'] > 0 && is_file($xmlFile)) ? ($meta['lastModified'] ?? null) : null;
                 $res = fetch($cfg['url'], $ims);
                 if ($res['status'] === 304) {
                     touch($xmlFile); // unchanged upstream -> cache is fresh again
-                    $doc = convert((string) file_get_contents($xmlFile), $cfg['url'], $res['lastModified']);
+                    $doc = convert((string) file_get_contents($xmlFile), $cfg['url'], $res['lastModified'], $locations);
                 } else {
-                    $doc = convert($res['body'], $cfg['url'], $res['lastModified']); // validates before caching
+                    $doc = convert($res['body'], $cfg['url'], $res['lastModified'], $locations); // validates before caching
                     if ($cfg['xml_ttl'] > 0) {
                         cache_write($xmlFile, $res['body']);
                         cache_write($metaFile, json_encode(['url' => $cfg['url'], 'lastModified' => $res['lastModified']], JSON_FLAGS));
@@ -411,13 +473,14 @@ function get_json(array $cfg): array
             // stale-if-error: expired XML cache, then expired JSON cache
             log_msg('WARNING: ' . $e->getMessage() . ' (' . $cfg['url'] . ')');
             if (is_file($xmlFile)) {
-                $doc = convert((string) file_get_contents($xmlFile), $cfg['url'], $meta['lastModified'] ?? null);
+                $doc = convert((string) file_get_contents($xmlFile), $cfg['url'], $meta['lastModified'] ?? null, $locations);
                 $doc['warnings'][] = 'upstream not available, using cached XML from '
                     . gmdate('Y-m-d\TH:i:s\Z', (int) filemtime($xmlFile));
                 $status = 'STALE';
             } elseif (is_file($jsonFile)) {
-                $doc = json_decode((string) file_get_contents($jsonFile), true, 512, JSON_THROW_ON_ERROR);
-                $doc['warnings'][] = 'upstream not available, using cached JSON';
+                // decoded as objects, so empty {} (e.g. in location fields) stay {}
+                $doc = json_decode((string) file_get_contents($jsonFile), false, 512, JSON_THROW_ON_ERROR);
+                $doc->warnings[] = 'upstream not available, using cached JSON';
                 return ['json' => json_encode($doc, JSON_FLAGS), 'cache' => 'STALE', 'age' => 0];
             } else {
                 throw $e;
@@ -439,7 +502,8 @@ function get_json(array $cfg): array
 
 function pretty(string $json): string
 {
-    return json_encode(json_decode($json, true, 512, JSON_THROW_ON_ERROR), JSON_FLAGS | JSON_PRETTY_PRINT);
+    // decoded as objects, so empty {} stay {} (same output as the Python version)
+    return json_encode(json_decode($json, false, 512, JSON_THROW_ON_ERROR), JSON_FLAGS | JSON_PRETTY_PRINT);
 }
 
 // ---------------------------------------------------------------------------
@@ -449,22 +513,28 @@ function pretty(string $json): string
 function run_cli(array $argv): int
 {
     $prettyOut = in_array('--pretty', $argv, true);
+    $locations = [];
     try {
-        $res = get_json(config());
-    } catch (FetchError $e) {
+        $locations = load_locations();
+        $res = get_json(config(), $locations);
+        $rc = 0;
+    } catch (LocationsError|FetchError|FormatError $e) {
         log_msg('ERROR: ' . $e->getMessage());
-        return 1;
-    } catch (FormatError $e) {
-        log_msg('ERROR: ' . $e->getMessage());
-        return 3;
+        // always output JSON (same document as the Python version)
+        $res = ['json' => json_encode(error_doc(configured_url(), $locations), JSON_FLAGS), 'cache' => 'ERROR'];
+        $rc = match (true) {
+            $e instanceof LocationsError => 4,
+            $e instanceof FormatError => 3,
+            default => 1,
+        };
     }
     $doc = json_decode($res['json'], true);
     foreach ($doc['warnings'] ?? [] as $w) {
         log_msg("WARNING: $w");
     }
     echo ($prettyOut ? pretty($res['json']) : $res['json']), PHP_EOL;
-    log_msg("cache: {$res['cache']}, dishes: {$doc['stats']['dishes']}");
-    return 0;
+    log_msg("cache: {$res['cache']}, status: " . ($doc['status'] ?? 'ok') . ", dishes: {$doc['stats']['dishes']}");
+    return $rc;
 }
 
 function run_web(): void
@@ -487,21 +557,20 @@ function run_web(): void
         return;
     }
 
+    $locations = [];
     try {
+        $locations = load_locations();
         $cfg = config();
-        $res = get_json($cfg);
-    } catch (FetchError|FormatError $e) {
-        // details are in the log (get_json), not in the public response
-        log_msg('ERROR: ' . $e->getMessage());
-        header('Cache-Control: no-store');
-        http_response_code(502);
-        echo json_encode(['error' => 'menu not available'], JSON_FLAGS);
-        return;
+        $res = get_json($cfg, $locations);
     } catch (Throwable $e) {
-        log_msg('ERROR: ' . $e);
+        // The JSON is always available: HTTP 200 with "status": "error" (same document as
+        // the Python version). Details only in the log, not in the public response.
+        $known = $e instanceof FetchError || $e instanceof FormatError || $e instanceof LocationsError;
+        log_msg('ERROR: ' . ($known ? $e->getMessage() : (string) $e));
         header('Cache-Control: no-store');
-        http_response_code(500);
-        echo json_encode(['error' => 'internal error'], JSON_FLAGS);
+        header('X-Cache: ERROR');
+        $json = json_encode(error_doc(configured_url(), $locations), JSON_FLAGS);
+        echo isset($_GET['pretty']) ? pretty($json) : $json;
         return;
     }
 

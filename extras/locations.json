@@ -1,0 +1,176 @@
+[
+  {
+    "id": "310",
+    "name": "Zentralmensa",
+    "type": "canteen",
+    "menu": true,
+    "description": { "de": "auf dem Campus", "en": "on campus" },
+    "places": [
+      {
+        "name": null,
+        "address": { "street": "Staudingerweg 15", "zip": "55128", "city": "Mainz" },
+        "coordinates": { "lat": 49.992022, "lon": 8.233911 },
+        "uniMap": { "uuid": "0d429f42-7cea-4210-8bdd-bf93aee30e1c", "buildingId": 115, "buildingNumber": "2312" }
+      }
+    ]
+  },
+  {
+    "id": "312",
+    "name": "Mensaria",
+    "type": "canteen",
+    "menu": true,
+    "description": { "de": "Oberes Stockwerk (1. OG) der Zentralmensa", "en": "Upper floor of the Zentralmensa" },
+    "places": [
+      {
+        "name": null,
+        "address": { "street": "Staudingerweg 15", "zip": "55128", "city": "Mainz" },
+        "coordinates": { "lat": 49.991573, "lon": 8.234056 },
+        "uniMap": { "uuid": "7c40aef2-ab51-4eac-9d8c-95e8243d4f8e", "buildingId": 115, "buildingNumber": "2312" }
+      }
+    ]
+  },
+  {
+    "id": "370",
+    "name": "Mensa Bambus",
+    "type": "canteen",
+    "menu": true,
+    "description": { "de": "im Georg-Forster-Gebäude", "en": "in the Georg Forster Building" },
+    "places": [
+      {
+        "name": null,
+        "address": { "street": "Jakob-Welder-Weg 12", "zip": "55128", "city": "Mainz" },
+        "coordinates": { "lat": 49.994358, "lon": 8.241367 },
+        "uniMap": { "uuid": "9604a4da-e0b3-4b70-ad31-2489fdd06d77", "buildingId": 5, "buildingNumber": "1137" }
+      }
+    ]
+  },
+  {
+    "id": "425",
+    "name": "Mensa ReWi",
+    "type": "canteen",
+    "menu": true,
+    "description": { "de": "im ReWi-Gebäude (Recht und Wirtschaft)", "en": "in the ReWi building (Law and Economics)" },
+    "places": [
+      {
+        "name": null,
+        "address": { "street": "Jakob-Welder-Weg 9", "zip": "55128", "city": "Mainz" },
+        "coordinates": { "lat": 49.993951, "lon": 8.243830 },
+        "uniMap": { "uuid": "295be308-3f06-4f9a-948d-c836f91a66a0", "buildingId": 33, "buildingNumber": "1226" }
+      }
+    ]
+  },
+  {
+    "id": "insgruene",
+    "name": "Café insgrüne",
+    "type": "cafe",
+    "menu": false,
+    "description": { "de": "im Philosophicum", "en": "in the Philosophicum" },
+    "places": [
+      {
+        "name": null,
+        "address": { "street": "Jakob-Welder-Weg 18", "zip": "55128", "city": "Mainz" },
+        "coordinates": { "lat": 49.994069, "lon": 8.239034 },
+        "uniMap": { "uuid": "20160868-4d09-42d2-afb4-7f8cede0bf55", "buildingId": 7, "buildingNumber": "1141" }
+      }
+    ]
+  },
+  {
+    "id": "340",
+    "name": "Mensa K3",
+    "type": "canteen",
+    "menu": true,
+    "description": { "de": "neben der Hochschule Mainz und dem Wohnheim K3", "en": "next to Hochschule Mainz and the K3 dormitory" },
+    "places": [
+      {
+        "name": null,
+        "address": { "street": "Lucy-Hillebrand-Str. 4", "zip": "55128", "city": "Mainz" },
+        "coordinates": { "lat": 49.989089, "lon": 8.224738 },
+        "uniMap": { "uuid": "cad37b8b-f646-4907-911c-6679838558ac", "buildingId": 500, "buildingNumber": "3668" }
+      }
+    ]
+  },
+  {
+    "id": "360",
+    "name": "Mensa Bingen",
+    "type": "canteen",
+    "menu": true,
+    "description": { "de": "im Hauptgebäude der TH Bingen", "en": "in the main building of TH Bingen" },
+    "places": [
+      {
+        "name": null,
+        "address": { "street": "Berlinstr. 109", "zip": "55411", "city": "Bingen" },
+        "coordinates": { "lat": 49.953144, "lon": 7.924725 },
+        "uniMap": null
+      }
+    ]
+  },
+  {
+    "id": "446b",
+    "name": "Mensa-Blitz",
+    "type": "mobile",
+    "menu": true,
+    "description": { "de": "rund um den Campus unterwegs – Haltezeiten siehe Studierendenwerk", "en": "on the move around campus – see the Studierendenwerk for stop times" },
+    "places": [
+      {
+        "name": { "de": "HDI-Gebäude", "en": "HDI building" },
+        "address": { "street": "Hegelstraße 59", "zip": "55122", "city": "Mainz" },
+        "coordinates": { "lat": 49.994198, "lon": 8.228747 },
+        "uniMap": { "uuid": "045c53a6-8179-4e36-bc20-f938930b640d", "buildingId": 151, "buildingNumber": "9133" }
+      },
+      {
+        "name": { "de": "Höfchen / Alte Universität (Domus Universitatis)", "en": "Höfchen / Domus Universitatis" },
+        "address": { "street": "Alte Universitätsstraße 17", "zip": "55116", "city": "Mainz" },
+        "coordinates": { "lat": 50.000097, "lon": 8.271765 },
+        "uniMap": { "uuid": "b8bede5b-1664-4391-bed9-7389d1c89df5", "buildingId": 138, "buildingNumber": "7111" }
+      },
+      {
+        "name": { "de": "Wohnheim Kisselberg", "en": "Kisselberg dormitory" },
+        "address": { "street": "Isaac-Fulda-Allee 2b", "zip": "55122", "city": "Mainz" },
+        "coordinates": { "lat": 49.993075, "lon": 8.226438 },
+        "uniMap": { "uuid": "5496f757-fd38-45fe-ac33-d8cc8f73cfe6", "buildingId": 547, "buildingNumber": "9139" }
+      },
+      {
+        "name": { "de": "Station West / Taubertsberg", "en": "Station West / Taubertsberg" },
+        "address": { "street": "Wallstraße 1", "zip": "55122", "city": "Mainz" },
+        "coordinates": { "lat": 49.999917, "lon": 8.256943 },
+        "uniMap": { "uuid": "8f528d19-c35d-4d38-8274-e1527f8f0174", "buildingId": 155, "buildingNumber": "9182" }
+      },
+      {
+        "name": { "de": "Kunsthochschule", "en": "School of Arts" },
+        "address": { "street": "Am Taubertsberg 6", "zip": "55122", "city": "Mainz" },
+        "coordinates": { "lat": 49.998358, "lon": 8.253900 },
+        "uniMap": { "uuid": "00fd87b7-2516-4332-a813-172308b911cd", "buildingId": 141, "buildingNumber": "7141" }
+      }
+    ]
+  },
+  {
+    "id": "446",
+    "name": "Food-Truck",
+    "type": "mobile",
+    "menu": true,
+    "description": { "de": "am Allgemeinen Hochschulsport / Botanischen Garten – nur in der Vorlesungszeit, nicht bei Frost", "en": "at the university sports centre / Botanical Garden – only during the lecture period, not in frost" },
+    "places": [
+      {
+        "name": null,
+        "address": { "street": "Albert-Schweitzer-Str. 22", "zip": "55128", "city": "Mainz" },
+        "coordinates": { "lat": 49.991761, "lon": 8.244193 },
+        "uniMap": { "uuid": "b481508e-1137-439a-8bdb-6b30bfc49739", "buildingId": 90, "buildingNumber": "1531" }
+      }
+    ]
+  },
+  {
+    "id": "447",
+    "name": "Döner-Mobil",
+    "type": "mobile",
+    "menu": true,
+    "description": { "de": "am Campusgarten (zwischen Zentralmensa und Wohnheim Inter 2) – nur in der Vorlesungszeit, nicht bei Frost", "en": "at the campus garden (between Zentralmensa and the Inter 2 dormitory) – only during the lecture period, not in frost" },
+    "places": [
+      {
+        "name": null,
+        "address": { "street": "Staudingerweg 15", "zip": "55128", "city": "Mainz" },
+        "coordinates": { "lat": 49.992128, "lon": 8.235016 },
+        "uniMap": { "uuid": "bc724521-b489-43b4-ad4f-f2f9512b832f", "buildingId": 561, "buildingNumber": "1280" }
+      }
+    ]
+  }
+]

@@ -123,6 +123,9 @@ Behaviour:
 * GitHub disables scheduled workflows after 60 days without repository activity
   (re-enable in the Actions tab).
 * On Pages, "data as of" in the footer is the time of the deployment.
+* Besides `Speiseplan.xml` the site contains `Speiseplan.json` and `locations.geojson`
+  (from `extras/locations.json`; its `source` is `PAGES_URL/Speiseplan.json`, set by the
+  workflows from the Pages URL).
 
 Local build (needs bash, curl, optionally python3): `bash ci/build-pages.sh` → `public/`.
 
@@ -180,9 +183,13 @@ Not part of the web app/image; separate READMEs and tests:
 |---|---|
 | [extras/xml2json-python](extras/xml2json-python/README.md) | Python script (standard library only): downloads or reads the XML and writes a JSON file; optional Docker image |
 | [extras/xml2json-php](extras/xml2json-php/README.md) | single PHP file as web service (Docker: `php:8-apache`) with configurable XML/JSON cache and CORS |
+| [extras/geojson-python](extras/geojson-python/README.md) | standalone Python script: canteen locations from `Speiseplan.json` / `locations.json` as GeoJSON (Pages: `locations.geojson`) |
+| [extras/geojson-php](extras/geojson-php/README.md) | the same as standalone PHP file / web service (also in the xml2json-php image: `/geojson.php`) |
 
 Both produce byte-identical JSON for the same XML (except `generated` / `source`). If the
-cleanup in `html/app.js` changes, update both converters too.
+cleanup in `html/app.js` changes, update both converters too. The canteens for both
+converters are maintained only in [extras/locations.json](extras/locations.json) (copied into
+`locations` of the JSON, additional fields included); the web app keeps its own `LOCATIONS`.
 
 ## Files
 
@@ -193,18 +200,20 @@ cleanup in `html/app.js` changes, update both converters too.
 | `html/style.css` | styles (light / dark) |
 | `nginx/default.conf.template` | NGINX config (XML proxy + cache), env vars via `envsubst` |
 | `nginx/security-headers.conf` | security headers (CSP: same origin only) |
-| `ci/build-pages.sh` | builds the Pages site (`public/`): app + XML + optional legal pages |
+| `ci/build-pages.sh` | builds the Pages site (`public/`): app + XML + JSON + `locations.geojson` + optional legal pages |
 | `legal/` | imprint / privacy pages, published only on Pages |
 | `.github/workflows/deploy_pages.yml` | GitHub Pages deployment |
 | `.github/workflows/build_docker_images.yaml` | Docker image build (GitHub Container Registry) |
 | `.gitlab-ci.yml` | GitLab container registry (job `docker`) and GitLab Pages (job `pages`) |
-| `extras/` | XML → JSON converters (Python, PHP), not part of the app/image |
-| `assets/` | app icon as SVG and PNG (16–512 px), e.g. for READMEs; same drawing as the inline favicon; regenerate with `assets/make-icons.sh` |
+| `extras/` | XML → JSON converters and GeoJSON of the locations (Python, PHP), not part of the app/image |
+| `assets/` | app icon as SVG and PNG (16–512 px), e.g. for READMEs; same drawing as the inline favicon; food truck variant `icon-foodtruck*` (e.g. map markers for mobile locations); regenerate with `assets/make-icons.sh` |
 
 ## Data notes
 
 * `VERBRAUCHSORT` is the canteen, `MENSA` is only the producing kitchen.
-  The mapping to canteen names is in `LOCATIONS` (`html/app.js`).
+  The mapping to canteen names is in `LOCATIONS` (`html/app.js`) and in
+  `extras/locations.json` (JSON converters, additionally with address, coordinates and the
+  Café insgrüne without menu) – keep names and order in sync.
   Location `446` contains both Mensa-Blitz (`TYP` 500-599) and Food-Truck.
   Unknown locations are shown as "Location <number>".
 * Internal rows (empty text, catering events, write-offs, preparation lists) are hidden.
