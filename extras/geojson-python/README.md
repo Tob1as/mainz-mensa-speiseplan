@@ -32,7 +32,7 @@ python3 speiseplan_geojson.py -i https://example.com/Speiseplan.json -o location
 
 | Option | Description |
 |---|---|
-| `-i`, `--input FILE\|URL` | `Speiseplan.json` or `locations.json` (default: env `GEOJSON_SOURCE`, otherwise the published `Speiseplan.json`) |
+| `-i`, `--input FILE\|URL` | `Speiseplan.json` or `locations.json` (default: env `GEOJSON_INPUT`, otherwise the published `Speiseplan.json`) |
 | `-o`, `--output FILE` | output file (default: stdout) |
 | `--pretty` | indented JSON (otherwise compact) |
 | `--source-url URL` | value for `source` (default: the input if it is a URL, otherwise `null`) |
@@ -52,7 +52,7 @@ docker run --rm -v "$PWD:/work" -w /work python:3-alpine \
 ```
 
 The image of [../xml2json-python](../xml2json-python/README.md#3-own-docker-image) contains the
-script as well, with `GEOJSON_SOURCE` set to the included `locations.json` (no download).
+script as well, with `GEOJSON_INPUT` set to the included `locations.json` (no download).
 Only the entrypoint has to be replaced:
 
 ```bash

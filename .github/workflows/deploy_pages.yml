@@ -12,6 +12,7 @@ on:
       - "extras/xml2json-python/speiseplan_xml2json.py"
       - "extras/geojson-python/speiseplan_geojson.py"
       - "extras/locations.json"
+      - "extras/map/html/**"
       - ".github/workflows/deploy_pages.yml"
   # Refresh the menu XML once a day at 08:30 Europe/Berlin. GitHub cron only
   # knows UTC, so there is one entry per offset (CET = UTC+1, CEST = UTC+2);
@@ -84,7 +85,8 @@ jobs:
       #   Settings -> Secrets and variables -> Actions -> Variables
       #   IMPRINT_URL, PRIVACY_URL, IMPRINT_NAME, IMPRINT_STREET, IMPRINT_ZIP,
       #   IMPRINT_CITY, IMPRINT_COUNTRY, IMPRINT_EMAIL, IMPRINT_PHONE,
-      #   IMPRINT_RESPONSIBLE, SPEISEPLAN_XML_URL (optional)
+      #   IMPRINT_RESPONSIBLE, SPEISEPLAN_XML_URL (optional),
+      #   PAGES_MAP_ENABLE (optional, default true: map under /map/)
       # If the upstream XML is not available, the currently deployed copy is reused.
       - name: Build site
         shell: bash
@@ -107,6 +109,7 @@ jobs:
           HOSTING_PRIVACY_URL: "https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement"
           SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
           SOURCE_ICON: github
+          PAGES_MAP_ENABLE: ${{ vars.PAGES_MAP_ENABLE }}
         run: bash ci/build-pages.sh
 
       # Scheduled runs: skip the deployment if the XML did not change.

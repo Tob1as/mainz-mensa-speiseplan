@@ -17,10 +17,17 @@ LABEL org.opencontainers.image.authors="Tobias Hargesheimer <docker@ison.ws>" \
       org.opencontainers.image.source="https://github.com/Tob1as/mainz-mensa-speiseplan"
 
 # Upstream XML and cache time (used by the nginx template, see nginx/).
+# MAP_URL / IMPRINT_URL / PRIVACY_URL: optional footer links ("" = no link);
+# SOURCE_URL / SOURCE_ICON: "Source code" link (same defaults as the map image).
 # NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 lets the entrypoint export the DNS
 # servers of /etc/resolv.conf as NGINX_LOCAL_RESOLVERS.
 ENV SPEISEPLAN_XML_URL="https://www.studierendenwerk-mainz.de/speiseplan/Speiseplan.xml" \
-    SPEISEPLAN_CACHE_TIME="1h" \
+    XML_CACHE_TTL="3600" \
+    MAP_URL="" \
+    SOURCE_URL="https://github.com/Tob1as/mainz-mensa-speiseplan" \
+    SOURCE_ICON="github" \
+    IMPRINT_URL="" \
+    PRIVACY_URL="" \
     NGINX_ENTRYPOINT_LOCAL_RESOLVERS="1"
 
 COPY nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf

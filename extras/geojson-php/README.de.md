@@ -16,7 +16,7 @@ ausliefert. Gleiches Format und byte-identische Ausgabe wie die Python-Version (
 
 | Variable | Standard | Bedeutung |
 |---|---|---|
-| `GEOJSON_SOURCE` | `https://tob1as.github.io/mainz-mensa-speiseplan/Speiseplan.json` | `Speiseplan.json` oder `locations.json`: `http(s)://`-URL oder lokaler Pfad |
+| `GEOJSON_INPUT` | `https://tob1as.github.io/mainz-mensa-speiseplan/Speiseplan.json` | `Speiseplan.json` oder `locations.json`: `http(s)://`-URL oder lokaler Pfad |
 | `GEOJSON_CACHE_TTL` | `2592000` (30 Tage) | Sekunden, wie lange das GeoJSON einer URL-Quelle wiederverwendet wird; `0` = kein Cache |
 | `CACHE_DIR` | `<temp>/speiseplan-cache` | Cache-Verzeichnis (gemeinsam mit [../xml2json-php](../xml2json-php/README.de.md), eigene Dateinamen) |
 
@@ -51,7 +51,7 @@ Header: `Content-Type: application/geo+json`, `Access-Control-Allow-Origin: *`,
 ## Docker
 
 Das Image von [../xml2json-php](../xml2json-php/README.de.md#docker) enthält `geojson.php` neben
-`index.php`, mit `GEOJSON_SOURCE=/var/www/locations.json` (die enthaltene Datei, kein Download):
+`index.php`, mit `GEOJSON_INPUT=/var/www/locations.json` (die enthaltene Datei, kein Download):
 <http://localhost:8083/geojson.php>.
 
 Eigenständig mit dem offiziellen Image (Port 80), z. B. mit den veröffentlichten Daten:
@@ -63,7 +63,7 @@ docker run --rm -p 8084:80 -v "$PWD/geojson.php:/var/www/html/index.php:ro" php:
 Oder mit dem eingebauten PHP-Webserver (nicht für Produktion), Quelle aus lokaler Datei, in `extras/` ausführen:
 
 ```bash
-docker run --rm -p 8084:8080 -v "$PWD:/app:ro" -w /app -e GEOJSON_SOURCE=/app/locations.json \
+docker run --rm -p 8084:8080 -v "$PWD:/app:ro" -w /app -e GEOJSON_INPUT=/app/locations.json \
   php:8-cli php -S 0.0.0.0:8080 geojson-php/geojson.php
 ```
 
@@ -71,7 +71,7 @@ docker run --rm -p 8084:8080 -v "$PWD:/app:ro" -w /app -e GEOJSON_SOURCE=/app/lo
 
 ```bash
 php geojson.php                                   # GeoJSON auf stdout
-GEOJSON_SOURCE=../locations.json php geojson.php --pretty > locations.geojson
+GEOJSON_INPUT=../locations.json php geojson.php --pretty > locations.geojson
 ```
 
 Exit-Codes: `0` ok, `1` Download-/Lesefehler, `3` ungültige Eingabe. Bei Fehlern wird zusätzlich

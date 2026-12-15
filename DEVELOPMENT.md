@@ -37,7 +37,7 @@ bash ci/build-pages.sh              # -> public/ incl. current Speiseplan.xml
 python3 -m http.server -d public 8000
 ```
 
-Code map of [html/app.js](html/app.js): configuration (`XML_URL`, `LOCATIONS`, `CODES`),
+Code map of [html/app.js](html/app.js): configuration (`XML_PATH`, `LOCATIONS`, `CODES`),
 i18n table, helpers (dates, RLP holidays), XML parsing (`parseXml`), state + URL,
 rendering, init. All data from the XML is inserted via `textContent` (no `innerHTML`).
 
@@ -82,7 +82,17 @@ need a new pull, e.g. `docker compose pull && docker compose up -d`.
 | Environment variable | Default | Description |
 |---|---|---|
 | `SPEISEPLAN_XML_URL` | `https://www.studierendenwerk-mainz.de/speiseplan/Speiseplan.xml` | upstream XML |
-| `SPEISEPLAN_CACHE_TIME` | `1h` | how long NGINX reuses a fetched XML |
+| `XML_CACHE_TTL` | `3600` | seconds NGINX reuses a fetched XML (same name as in `extras/xml2json-php`) |
+| `MAP_URL` | *(empty)* | footer link "Map" (empty = no link) |
+| `SOURCE_URL` | `https://github.com/Tob1as/mainz-mensa-speiseplan` | footer link "Source code" (empty = no link); please keep the default to support the project |
+| `SOURCE_ICON` | `github` | icon of that link: `github` or `gitlab`; please keep the default |
+| `PRIVACY_URL` | *(empty)* | footer link "Privacy" to an existing page (empty = no link) |
+| `IMPRINT_URL` | *(empty)* | footer link "Imprint" to an existing page (empty = no link) |
+
+The footer links reach the app via `/env.js`: NGINX generates it from the environment variables
+(replaces the empty [html/env.js](html/env.js); same pattern as the map, Pages writes the same
+file). Values must not contain quotes; `app.js` only accepts http(s) URLs (absolute or relative to
+the app).
 
 Notes:
 
@@ -108,6 +118,7 @@ Setup:
    | `PRIVACY_URL` | footer link "Privacy"; `privacy.html` publishes [legal/privacy.html](legal/privacy.html), or an external URL |
    | `IMPRINT_NAME`, `IMPRINT_STREET`, `IMPRINT_ZIP`, `IMPRINT_CITY`, `IMPRINT_COUNTRY`, `IMPRINT_EMAIL`, `IMPRINT_PHONE`, `IMPRINT_RESPONSIBLE` | contact fields of the imprint (empty fields are hidden) |
    | `SPEISEPLAN_XML_URL` | other upstream XML (default: Studierendenwerk Mainz) |
+   | `PAGES_MAP_ENABLE` | `false` = do not publish the map under `/map/` (default: `true`) |
 
 3. Run the workflow once manually (*Actions → GitHub Pages → Run workflow*).
 
@@ -126,6 +137,13 @@ Behaviour:
 * Besides `Speiseplan.xml` the site contains `Speiseplan.json` and `locations.geojson`
   (from `extras/locations.json`; its `source` is `PAGES_URL/Speiseplan.json`, set by the
   workflows from the Pages URL).
+* The map ([extras/map](extras/map/README.md)) is published under `/map/` and uses the
+  `locations.geojson` and the menu of the same deployment (relative URLs); turn it off with
+  `PAGES_MAP_ENABLE=false`. With the map, all pages link to it and the privacy page contains
+  a map section; without it both are left out.
+* All pages (menu, map, privacy, imprint) show the same links in the same order (menu, map,
+  source code, privacy, imprint; without the link to the page itself on menu and map), so every
+  page can be reached from every other page.
 
 Local build (needs bash, curl, optionally python3): `bash ci/build-pages.sh` → `public/`.
 
@@ -140,7 +158,7 @@ Setup:
 1. *Build → Pipeline schedules → New schedule*: `30 8 * * *` (daily 08:30),
    time zone Europe/Berlin, target branch = default branch.
 2. Optional: CI/CD variables (*Settings → CI/CD → Variables*), same as for GitHub
-   (`IMPRINT_*`, `PRIVACY_URL`, `SPEISEPLAN_XML_URL`) plus:
+   (`IMPRINT_*`, `PRIVACY_URL`, `SPEISEPLAN_XML_URL`, `PAGES_MAP_ENABLE`) plus:
 
    | Variable | Default | Description |
    |---|---|---|
@@ -175,7 +193,7 @@ and pushes it to the container registry of the GitLab project (`$CI_REGISTRY_IMA
   service, no runner configuration needed). If your runner provides `/certs/client` as
   volume instead, set `DOCKER_TLS_CERTDIR=/certs` and `DOCKER_CERT_PATH=/certs/client`.
 
-## Extras: XML → JSON
+## Extras
 
 Not part of the web app/image; separate READMEs and tests:
 
@@ -185,6 +203,8 @@ Not part of the web app/image; separate READMEs and tests:
 | [extras/xml2json-php](extras/xml2json-php/README.md) | single PHP file as web service (Docker: `php:8-apache`) with configurable XML/JSON cache and CORS |
 | [extras/geojson-python](extras/geojson-python/README.md) | standalone Python script: canteen locations from `Speiseplan.json` / `locations.json` as GeoJSON (Pages: `locations.geojson`) |
 | [extras/geojson-php](extras/geojson-php/README.md) | the same as standalone PHP file / web service (also in the xml2json-php image: `/geojson.php`) |
+| [extras/map](extras/map/README.md) | map of the canteens (Leaflet + OpenStreetMap, search, location); Docker image (NGINX) and on Pages under `/map/` |
+| [extras/all-in-one](extras/all-in-one/README.md) | Docker Compose: menu, map and JSON service behind one NGINX reverse proxy (one port) |
 
 Both produce byte-identical JSON for the same XML (except `generated` / `source`). If the
 cleanup in `html/app.js` changes, update both converters too. The canteens for both
@@ -197,10 +217,11 @@ converters are maintained only in [extras/locations.json](extras/locations.json)
 |---|---|
 | `html/index.html` | markup + static i18n texts (`data-i18n`) |
 | `html/app.js` | loading/parsing the XML, i18n table, rendering |
+| `html/env.js` | optional footer links of the deployment (empty; Docker: NGINX, Pages: build script) |
 | `html/style.css` | styles (light / dark) |
 | `nginx/default.conf.template` | NGINX config (XML proxy + cache), env vars via `envsubst` |
 | `nginx/security-headers.conf` | security headers (CSP: same origin only) |
-| `ci/build-pages.sh` | builds the Pages site (`public/`): app + XML + JSON + `locations.geojson` + optional legal pages |
+| `ci/build-pages.sh` | builds the Pages site (`public/`): app + XML + JSON + `locations.geojson` + map (`map/`) + optional legal pages |
 | `legal/` | imprint / privacy pages, published only on Pages |
 | `.github/workflows/deploy_pages.yml` | GitHub Pages deployment |
 | `.github/workflows/build_docker_images.yaml` | Docker image build (GitHub Container Registry) |

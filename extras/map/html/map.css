@@ -1,0 +1,216 @@
+html, body, #map {
+	height: 100%;
+	margin: 0;
+}
+body {
+	font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Marker: app icon on a white circle with green border (orange for mobile sales) */
+.mm-marker {
+	background: #fff;
+	border: 2px solid #22c55e;
+	border-radius: 50%;
+	box-shadow: 0 1px 4px rgba(0, 0, 0, .35);
+	box-sizing: border-box;
+	width: 100%;
+	height: 100%;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+.mm-marker img {
+	width: 75%;
+	height: 75%;
+}
+.mm-marker.mm-mobile {
+	border-color: #f59e0b;
+}
+
+/* Popup */
+.mm-popup h3 {
+	margin: 0 0 .15rem;
+	font-size: 1rem;
+}
+.mm-popup .mm-place {
+	font-weight: 600;
+	margin: 0 0 .35rem;
+}
+.mm-popup .mm-type {
+	color: #555;
+	font-size: .8rem;
+	margin: 0 0 .35rem;
+}
+.mm-popup p {
+	margin: .25rem 0;
+}
+.mm-popup .mm-hint {
+	color: #555;
+	font-size: .85rem;
+}
+.mm-popup a.mm-menu {
+	display: inline-block;
+	margin-top: .4rem;
+	padding: .3rem .6rem;
+	border-radius: .3rem;
+	background: #22c55e;
+	color: #fff;
+	font-weight: 600;
+	text-decoration: none;
+}
+.mm-popup a.mm-menu:hover,
+.mm-popup a.mm-menu:focus {
+	background: #16a34a;
+}
+
+/* Legend, messages, mouse position */
+.mm-legend,
+.mm-message {
+	background: #fff;
+	padding: .4rem .6rem;
+	border-radius: .3rem;
+	box-shadow: 0 1px 4px rgba(0, 0, 0, .3);
+	font-size: .85rem;
+	line-height: 1.6;
+}
+.mm-legend div {
+	display: flex;
+	align-items: center;
+	gap: .4rem;
+}
+.mm-legend .mm-marker {
+	width: 22px;
+	height: 22px;
+	flex: none;
+}
+.mm-message {
+	max-width: 18rem;
+	color: #b91c1c;
+}
+.mm-coords {
+	background: rgba(255, 255, 255, .8);
+	padding: 0 .4rem;
+	font-size: .75rem;
+	font-variant-numeric: tabular-nums;
+}
+.mm-coords:empty {
+	display: none;
+}
+
+/* Buttons (same look as the zoom buttons) */
+.leaflet-bar a.mm-btn {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	color: #333;
+}
+.mm-btn svg {
+	width: 18px;
+	height: 18px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+.leaflet-bar a.mm-btn.mm-busy {
+	color: #f59e0b;
+}
+.leaflet-bar a.mm-btn.mm-active {
+	color: #2563eb;
+}
+
+/* Search */
+.mm-search {
+	display: flex;
+	align-items: flex-start;
+	background: #fff;
+}
+.mm-search-panel {
+	padding: .35rem;
+	width: min(18rem, calc(100vw - 5.5rem));
+	box-sizing: border-box;
+}
+.mm-search-panel[hidden] {
+	display: none;
+}
+.mm-search form {
+	display: flex;
+	gap: .3rem;
+}
+.mm-search input {
+	flex: 1;
+	min-width: 0;
+	font: inherit;
+	font-size: 16px; /* no auto zoom on iOS */
+	padding: .2rem .4rem;
+	border: 1px solid #bbb;
+	border-radius: .25rem;
+}
+.mm-search button[type="submit"] {
+	font: inherit;
+	font-size: .85rem;
+	padding: .2rem .5rem;
+	border: 0;
+	border-radius: .25rem;
+	background: #22c55e;
+	color: #fff;
+	cursor: pointer;
+}
+.mm-results {
+	list-style: none;
+	margin: .35rem 0 0;
+	padding: 0;
+	max-height: 50vh;
+	overflow: auto;
+	font-size: .85rem;
+}
+.mm-results[hidden] {
+	display: none;
+}
+.mm-results .mm-head {
+	font-size: .7rem;
+	color: #555;
+	text-transform: uppercase;
+	letter-spacing: .03em;
+	margin-top: .3rem;
+}
+.mm-results .mm-info {
+	color: #555;
+	padding: .2rem .25rem;
+}
+.mm-results button {
+	display: block;
+	width: 100%;
+	text-align: left;
+	font: inherit;
+	color: inherit;
+	background: none;
+	border: 0;
+	border-radius: .2rem;
+	padding: .25rem;
+	cursor: pointer;
+}
+.mm-results button:hover,
+.mm-results button:focus {
+	background: #dcfce7;
+}
+.mm-results small {
+	display: block;
+	color: #555;
+}
+.mm-note {
+	font-size: .75rem;
+	color: #555;
+	margin: .3rem 0 0;
+}
+.mm-note[hidden] {
+	display: none;
+}
+
+/* Links in the attribution (bottom right, before "Leaflet"): links in config.js */
+.mm-link-icon {
+	width: 12px;
+	height: 12px;
+	vertical-align: -2px;
+}

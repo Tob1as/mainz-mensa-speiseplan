@@ -9,9 +9,13 @@
 #        (extras/xml2json-python, needs python3; skipped with a warning without it)
 #      + creates $OUTPUT_DIR/locations.geojson from extras/locations.json
 #        (extras/geojson-python, needs python3)
-#   3. injects Imprint / Privacy links into index.html (only if configured)
-#   4. publishes and fills legal/imprint.html + legal/privacy.html (only if configured)
-#   5. sets the "Source code" link (URL + GitHub/GitLab icon)
+#   3. publishes and fills legal/imprint.html + legal/privacy.html (only if configured)
+#   4. copies the map (extras/map/html) to $OUTPUT_DIR/map/ and writes its env.js
+#      (relative URLs to the menu, locations.geojson and legal pages of this deployment,
+#      source link); only if PAGES_MAP_ENABLE is not false
+#   5. link row of all pages: menu app via env.js (map, source code, Privacy / Imprint),
+#      legal pages via markers (same links); removes the map section of privacy.html
+#      if the map is not published
 #
 # The committed html/ stays free of deployment specific content, so it can be
 # used unchanged in the Docker image and by forks.
@@ -31,6 +35,7 @@
 #   HOSTING_PRIVACY_URL  privacy statement of the hosting provider (privacy.html)
 #   SOURCE_URL           "Source code" link (default: GitHub URL from html/)
 #   SOURCE_ICON          icon of that link: github (default) | gitlab
+#   PAGES_MAP_ENABLE     publish the map under map/ (default: true; false|0|no|off = no map)
 #
 # Requires: bash, curl, python3 (for the JSON; without it only a basic XML check, no JSON).
 set -euo pipefail
@@ -46,11 +51,24 @@ SOURCE_URL="${SOURCE_URL:-}"
 SOURCE_ICON="${SOURCE_ICON:-github}"
 USER_AGENT="mainz-mensa-speiseplan (Pages build)"
 
+case "$(printf '%s' "${PAGES_MAP_ENABLE:-true}" | tr '[:upper:]' '[:lower:]')" in
+	true|1|yes|on) map_enabled="yes" ;;
+	false|0|no|off) map_enabled="" ;;
+	*) echo "invalid PAGES_MAP_ENABLE: $PAGES_MAP_ENABLE (true|false)" >&2; exit 1 ;;
+esac
+case "$SOURCE_ICON" in
+	github|gitlab) ;;
+	*) echo "unknown SOURCE_ICON: $SOURCE_ICON (github|gitlab)" >&2; exit 1 ;;
+esac
+
 # Source link as committed in html/index.html and legal/*.html.
 DEFAULT_SOURCE_URL="https://github.com/Tob1as/mainz-mensa-speiseplan"
 
 # GitLab logo (Simple Icons, CC0), replaces the GitHub logo for SOURCE_ICON=gitlab.
 GITLAB_ICON='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="m23.6004 9.5927-.0337-.0862L20.3.9814a.851.851 0 0 0-.3362-.405.8748.8748 0 0 0-.9997.0539.8748.8748 0 0 0-.29.4399l-2.2055 6.748H7.5375l-2.2057-6.748a.8573.8573 0 0 0-.29-.4412.8748.8748 0 0 0-.9997-.0537.8585.8585 0 0 0-.3362.4049L.4332 9.5015l-.0325.0862a6.0657 6.0657 0 0 0 2.0119 7.0105l.0113.0087.03.0213 4.976 3.7264 2.462 1.8633 1.4995 1.1321a1.0085 1.0085 0 0 0 1.2197 0l1.4995-1.1321 2.4619-1.8633 5.006-3.7489.0125-.01a6.0682 6.0682 0 0 0 2.0094-7.003z"/></svg>'
+
+# Map icon (copy of assets/icon-map.svg, see assets/make-icons.sh) for the "Map" link.
+MAP_ICON='<svg viewBox="0 0 64 64" aria-hidden="true"><defs><clipPath id="map-icon-clip"><path d="M4 12 22 6 42 12 60 6V52L42 58 22 52 4 58Z"/></clipPath></defs><g clip-path="url(#map-icon-clip)"><rect width="64" height="64" fill="#f2efe9"/><path d="M0 40C8 36 16 38 22 44S30 64 30 64H0Z" fill="#add19e"/><path d="M50 0C44 18 58 30 50 64" fill="none" stroke="#aad3df" stroke-width="7"/><g fill="none" stroke-linecap="round"><path d="M0 32 64 24" stroke="#b8b0a2" stroke-width="6"/><path d="M0 32 64 24" stroke="#ffffff" stroke-width="4"/><path d="M14 64 34 0" stroke="#c8a26e" stroke-width="7"/><path d="M14 64 34 0" stroke="#fcd6a4" stroke-width="5"/></g><path d="M22 6 42 12V58L22 52Z" fill="#000000" fill-opacity=".08"/><path d="M22 6V52M42 12V58" stroke="#000000" stroke-opacity=".25" stroke-width="1.5"/></g><path d="M4 12 22 6 42 12 60 6V52L42 58 22 52 4 58Z" fill="none" stroke="#6b7280" stroke-width="2" stroke-linejoin="round"/><g fill="#22c55e"><path d="M32 38C32 38 21 26.5 21 17A11 11 0 0 1 43 17C43 26.5 32 38 32 38Z" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round"/></g><circle cx="32" cy="17" r="4.5" fill="#ffffff"/></svg>'
 
 # Prints a warning (annotation on GitHub Actions, plain text elsewhere).
 warn() {
@@ -65,6 +83,23 @@ esc() {
 	s="${s//>/&gt;}"
 	s="${s//\"/&quot;}"
 	printf '%s' "$s"
+}
+
+# Escaping for a double-quoted JavaScript string (env.js).
+js_esc() {
+	local s="$1"
+	s="${s//\\/\\\\}"
+	s="${s//\"/\\\"}"
+	s="${s//</\\u003c}"
+	printf '%s' "$s"
+}
+
+# URL as seen from map/ (one level deeper): relative URLs get "../", absolute ones stay.
+from_map_dir() {
+	case "$1" in
+		*://*|/*|mailto:*|"") printf '%s' "$1" ;;
+		*) printf '../%s' "$1" ;;
+	esac
 }
 
 # Literal (non-regex) replacement of all occurrences in a file.
@@ -163,23 +198,9 @@ else
 	warn "python3 not found, Speiseplan.json and locations.geojson are not generated"
 fi
 
-# --- 3. Imprint / Privacy links in index.html ---------------------------------
+# --- 3. legal pages -------------------------------------------------------------
 imp="${IMPRINT_URL:-}"
 pri="${PRIVACY_URL:-}"
-links=""
-if [ -n "$imp" ]; then
-	links="<a data-i18n=\"imprint\" href=\"$(esc "$imp")\" rel=\"noopener noreferrer\">Imprint</a>"
-fi
-if [ -n "$pri" ]; then
-	[ -n "$links" ] && links="$links <span aria-hidden=\"true\">&middot;</span> "
-	links="$links<a data-i18n=\"privacy\" href=\"$(esc "$pri")\" rel=\"noopener noreferrer\">Privacy</a>"
-fi
-snippet=""
-[ -n "$links" ] && snippet="<div class=\"legal-links\">$links</div>"
-replace_in_file "$OUTPUT_DIR/index.html" "<!-- LEGAL_LINKS -->" "$snippet"
-echo "legal links: imprint=$([ -n "$imp" ] && echo true || echo false) privacy=$([ -n "$pri" ] && echo true || echo false)"
-
-# --- 4. legal pages -------------------------------------------------------------
 legal_published=""
 
 # Privacy page: only if a privacy URL is configured.
@@ -188,8 +209,10 @@ if [ -n "$pri" ]; then
 	cp legal/privacy.html "$file"
 	replace_in_file "$file" "{{HOSTING_PROVIDER}}" "$(esc "${HOSTING_PROVIDER:-}")"
 	replace_in_file "$file" "{{HOSTING_PRIVACY_URL}}" "$(esc "${HOSTING_PRIVACY_URL:-}")"
+	# The map section only applies if the map is published.
+	[ -z "$map_enabled" ] && replace_block "$file" "<!-- MAP_PRIVACY" "<!-- /MAP_PRIVACY -->" " (map not published) -->"
 	legal_published="yes"
-	echo "privacy.html: published"
+	echo "privacy.html: published (map section: $([ -n "$map_enabled" ] && echo yes || echo no))"
 else
 	echo "privacy.html: skipped (PRIVACY_URL not set)"
 fi
@@ -216,17 +239,65 @@ fi
 
 [ -n "$legal_published" ] && cp legal/legal.js "$OUTPUT_DIR/legal.js"
 
-# --- 5. source code link ----------------------------------------------------------
-if [ -n "$SOURCE_URL" ]; then
-	for file in "$OUTPUT_DIR"/*.html; do
-		replace_in_file "$file" "href=\"$DEFAULT_SOURCE_URL\"" "href=\"$(esc "$SOURCE_URL")\""
-	done
+# --- 4. map -----------------------------------------------------------------------
+# Same files as the Docker image of extras/map; settings via env.js (see config.js there).
+if [ -n "$map_enabled" ]; then
+	map_dir="$OUTPUT_DIR/map"
+	mkdir -p "$map_dir"
+	cp -R extras/map/html/. "$map_dir/"
+	rm -rf "$map_dir/vendor"   # never ship a locally self-hosted Leaflet copy (map uses unpkg.com)
+	{
+		echo "// Generated by ci/build-pages.sh: data of this deployment (overrides the defaults in config.js)."
+		echo "window.MAINZMAP_ENV = {"
+		# without locations.geojson (no python3) the default (GitHub Pages) is used
+		[ -f "$OUTPUT_DIR/locations.geojson" ] && echo '	geojsonUrl: "../locations.geojson",'
+		echo '	speiseplanUrl: "../",'
+		echo "	sourceUrl: \"$(js_esc "${SOURCE_URL:-$DEFAULT_SOURCE_URL}")\","
+		echo "	sourceIcon: \"$(js_esc "$SOURCE_ICON")\","
+		echo "	imprintUrl: \"$(js_esc "$(from_map_dir "$imp")")\","
+		echo "	privacyUrl: \"$(js_esc "$(from_map_dir "$pri")")\""
+		echo "};"
+	} > "$map_dir/env.js"
+	# Pages cannot set HTTP headers -> CSP as meta tag (frame-ancestors is not possible there).
+	map_csp="default-src 'none'; script-src 'self' https://unpkg.com; style-src 'self' https://unpkg.com; img-src 'self' data: https://tile.openstreetmap.org https://unpkg.com; connect-src 'self' https://tob1as.github.io https://nominatim.openstreetmap.org; base-uri 'none'; form-action 'none'"
+	replace_in_file "$map_dir/index.html" "<!-- PAGES_CSP -->" "<meta http-equiv=\"Content-Security-Policy\" content=\"$map_csp\">"
+	echo "map: published in $map_dir/"
+else
+	echo "map: skipped (PAGES_MAP_ENABLE=$PAGES_MAP_ENABLE)"
 fi
-case "$SOURCE_ICON" in
-	github) ;;
-	gitlab) replace_block "$OUTPUT_DIR/index.html" "<!-- SOURCE_ICON -->" "<!-- /SOURCE_ICON -->" "$GITLAB_ICON" ;;
-	*) echo "unknown SOURCE_ICON: $SOURCE_ICON (github|gitlab)" >&2; exit 1 ;;
-esac
+
+# --- 5. link row of all pages (index.html + legal pages) ------------------------------
+# Menu app: links via env.js (same keys as the environment variables of the Docker image).
+{
+	echo "// Generated by ci/build-pages.sh: footer links of this deployment."
+	echo "window.SPEISEPLAN_ENV = {"
+	echo "	mapUrl: \"$([ -n "$map_enabled" ] && echo "map/")\","
+	echo "	sourceUrl: \"$(js_esc "${SOURCE_URL:-$DEFAULT_SOURCE_URL}")\","
+	echo "	sourceIcon: \"$(js_esc "$SOURCE_ICON")\","
+	echo "	imprintUrl: \"$(js_esc "$imp")\","
+	echo "	privacyUrl: \"$(js_esc "$pri")\""
+	echo "};"
+} > "$OUTPUT_DIR/env.js"
+# Legal pages: each link is an <li> at a marker; the separators come from CSS, so missing links leave no gaps.
+map_item=""
+[ -n "$map_enabled" ] && map_item="<li><a href=\"map/\">$MAP_ICON <span data-i18n=\"map\">Map</span></a></li>"
+# order on all pages: menu, map, source code, privacy, imprint
+legal_items=""
+[ -n "$pri" ] && legal_items="<li><a href=\"$(esc "$pri")\" rel=\"noopener noreferrer\"><span data-i18n=\"privacy\">Privacy</span></a></li>"
+[ -n "$imp" ] && legal_items="$legal_items<li><a href=\"$(esc "$imp")\" rel=\"noopener noreferrer\"><span data-i18n=\"imprint\">Imprint</span></a></li>"
+for file in "$OUTPUT_DIR"/imprint.html "$OUTPUT_DIR"/privacy.html; do
+	[ -f "$file" ] || continue
+	replace_in_file "$file" "<!-- MAP_LINK -->" "$map_item"
+	replace_in_file "$file" "<!-- LEGAL_LINKS -->" "$legal_items"
+	if [ -n "$SOURCE_URL" ]; then
+		replace_in_file "$file" "href=\"$DEFAULT_SOURCE_URL\"" "href=\"$(esc "$SOURCE_URL")\""
+	fi
+	if [ "$SOURCE_ICON" = "gitlab" ]; then
+		replace_block "$file" "<!-- SOURCE_ICON -->" "<!-- /SOURCE_ICON -->" "$GITLAB_ICON"
+		replace_in_file "$file" "<span data-source-name>GitHub</span>" "<span data-source-name>GitLab</span>"
+	fi
+done
+echo "links: map=$([ -n "$map_enabled" ] && echo true || echo false) imprint=$([ -n "$imp" ] && echo true || echo false) privacy=$([ -n "$pri" ] && echo true || echo false)"
 echo "source link: ${SOURCE_URL:-$DEFAULT_SOURCE_URL} (icon: $SOURCE_ICON)"
 
 echo "site built in $OUTPUT_DIR/:"

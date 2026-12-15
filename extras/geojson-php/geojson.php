@@ -10,7 +10,7 @@
  * several stops). The output is identical to extras/geojson-python.
  *
  * Configuration (environment variables):
- *   GEOJSON_SOURCE     URL (http/https) or local path (default: Speiseplan.json on GitHub Pages)
+ *   GEOJSON_INPUT      URL (http/https) or local path (default: Speiseplan.json on GitHub Pages)
  *   GEOJSON_CACHE_TTL  seconds the GeoJSON of a URL source is reused (default 2592000 = 30 days,
  *                      0 = no cache); local files are read on every request
  *   CACHE_DIR          cache directory (default: <system temp>/speiseplan-cache)
@@ -49,7 +49,7 @@ function log_msg(string $msg): void
 
 function config(): array
 {
-    $source = getenv('GEOJSON_SOURCE') ?: DEFAULT_SOURCE;
+    $source = getenv('GEOJSON_INPUT') ?: DEFAULT_SOURCE;
     $ttl = getenv('GEOJSON_CACHE_TTL');
     if ($ttl === false || trim($ttl) === '') {
         $ttl = DEFAULT_TTL;

@@ -16,7 +16,7 @@ Same format and byte-identical output as the Python version (apart from `generat
 
 | Variable | Default | Description |
 |---|---|---|
-| `GEOJSON_SOURCE` | `https://tob1as.github.io/mainz-mensa-speiseplan/Speiseplan.json` | `Speiseplan.json` or `locations.json`: `http(s)://` URL or local path |
+| `GEOJSON_INPUT` | `https://tob1as.github.io/mainz-mensa-speiseplan/Speiseplan.json` | `Speiseplan.json` or `locations.json`: `http(s)://` URL or local path |
 | `GEOJSON_CACHE_TTL` | `2592000` (30 days) | seconds the GeoJSON of a URL source is reused; `0` = no cache |
 | `CACHE_DIR` | `<temp>/speiseplan-cache` | cache directory (shared with [../xml2json-php](../xml2json-php/README.md), own file names) |
 
@@ -50,7 +50,7 @@ server cache; `no-cache` for STALE, `no-store` on errors), `ETag` (weak) + `Last
 ## Docker
 
 The image of [../xml2json-php](../xml2json-php/README.md#docker) contains `geojson.php` next to
-`index.php`, with `GEOJSON_SOURCE=/var/www/locations.json` (the included file, no download):
+`index.php`, with `GEOJSON_INPUT=/var/www/locations.json` (the included file, no download):
 <http://localhost:8083/geojson.php>.
 
 Standalone with the official image (port 80), e.g. with the published data:
@@ -62,7 +62,7 @@ docker run --rm -p 8084:80 -v "$PWD/geojson.php:/var/www/html/index.php:ro" php:
 Or with the built-in PHP web server (not for production), source from a local file, run in `extras/`:
 
 ```bash
-docker run --rm -p 8084:8080 -v "$PWD:/app:ro" -w /app -e GEOJSON_SOURCE=/app/locations.json \
+docker run --rm -p 8084:8080 -v "$PWD:/app:ro" -w /app -e GEOJSON_INPUT=/app/locations.json \
   php:8-cli php -S 0.0.0.0:8080 geojson-php/geojson.php
 ```
 
@@ -70,7 +70,7 @@ docker run --rm -p 8084:8080 -v "$PWD:/app:ro" -w /app -e GEOJSON_SOURCE=/app/lo
 
 ```bash
 php geojson.php                                   # GeoJSON to stdout
-GEOJSON_SOURCE=../locations.json php geojson.php --pretty > locations.geojson
+GEOJSON_INPUT=../locations.json php geojson.php --pretty > locations.geojson
 ```
 
 Exit codes: `0` ok, `1` download/read error, `3` invalid input. On errors the GeoJSON with

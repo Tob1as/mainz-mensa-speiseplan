@@ -37,7 +37,7 @@ bash ci/build-pages.sh              # -> public/ inkl. aktueller Speiseplan.xml
 python3 -m http.server -d public 8000
 ```
 
-Aufbau von [html/app.js](html/app.js): Konfiguration (`XML_URL`, `LOCATIONS`, `CODES`),
+Aufbau von [html/app.js](html/app.js): Konfiguration (`XML_PATH`, `LOCATIONS`, `CODES`),
 i18n-Tabelle, Hilfsfunktionen (Datum, Feiertage RLP), XML-Parsing (`parseXml`), Zustand + URL,
 Darstellung, Init. Alle Daten aus der XML werden per `textContent` eingefügt (kein `innerHTML`).
 
@@ -82,7 +82,17 @@ müssen neu gezogen werden, z. B. `docker compose pull && docker compose up -d`.
 | Umgebungsvariable | Standard | Beschreibung |
 |---|---|---|
 | `SPEISEPLAN_XML_URL` | `https://www.studierendenwerk-mainz.de/speiseplan/Speiseplan.xml` | Quell-XML |
-| `SPEISEPLAN_CACHE_TIME` | `1h` | wie lange NGINX eine geladene XML wiederverwendet |
+| `XML_CACHE_TTL` | `3600` | Sekunden, wie lange NGINX eine geladene XML wiederverwendet (gleicher Name wie in `extras/xml2json-php`) |
+| `MAP_URL` | *(leer)* | Link „Karte“ in der Fußzeile (leer = kein Link) |
+| `SOURCE_URL` | `https://github.com/Tob1as/mainz-mensa-speiseplan` | Link „Quellcode“ (leer = kein Link); bitte den Standard beibehalten, um das Projekt zu unterstützen |
+| `SOURCE_ICON` | `github` | Icon dieses Links: `github` oder `gitlab`; bitte den Standard beibehalten |
+| `PRIVACY_URL` | *(leer)* | Link „Datenschutz“ auf eine bestehende Seite (leer = kein Link) |
+| `IMPRINT_URL` | *(leer)* | Link „Impressum“ auf eine bestehende Seite (leer = kein Link) |
+
+Die Fußzeilen-Links kommen über `/env.js` in die App: NGINX erzeugt sie aus den Umgebungsvariablen
+(ersetzt die leere [html/env.js](html/env.js); gleiches Muster wie bei der Karte, Pages schreibt dieselbe
+Datei). Werte dürfen keine Anführungszeichen enthalten; `app.js` übernimmt nur http(s)-URLs (absolut
+oder relativ zur App).
 
 Hinweise:
 
@@ -108,6 +118,7 @@ Einrichtung:
    | `PRIVACY_URL` | Footer-Link „Datenschutz“; `privacy.html` veröffentlicht [legal/privacy.html](legal/privacy.html), oder eine externe URL |
    | `IMPRINT_NAME`, `IMPRINT_STREET`, `IMPRINT_ZIP`, `IMPRINT_CITY`, `IMPRINT_COUNTRY`, `IMPRINT_EMAIL`, `IMPRINT_PHONE`, `IMPRINT_RESPONSIBLE` | Kontaktfelder des Impressums (leere Felder werden ausgeblendet) |
    | `SPEISEPLAN_XML_URL` | andere Quell-XML (Standard: Studierendenwerk Mainz) |
+   | `PAGES_MAP_ENABLE` | `false` = Karte nicht unter `/map/` veröffentlichen (Standard: `true`) |
 
 3. Den Workflow einmal manuell starten (*Actions → GitHub Pages → Run workflow*).
 
@@ -126,6 +137,13 @@ Verhalten:
 * Neben `Speiseplan.xml` enthält die Seite `Speiseplan.json` und `locations.geojson`
   (aus `extras/locations.json`; dessen `source` ist `PAGES_URL/Speiseplan.json`, von den
   Workflows aus der Pages-URL gesetzt).
+* Die Karte ([extras/map](extras/map/README.de.md)) wird unter `/map/` veröffentlicht und nutzt
+  `locations.geojson` und den Speiseplan derselben Bereitstellung (relative URLs); abschaltbar mit
+  `PAGES_MAP_ENABLE=false`. Mit Karte verlinken alle Seiten auf sie und der Datenschutzhinweis
+  enthält einen Abschnitt zur Karte; ohne Karte entfällt beides.
+* Alle Seiten (Speiseplan, Karte, Datenschutz, Impressum) zeigen dieselben Links in derselben
+  Reihenfolge (Speiseplan, Karte, Quellcode, Datenschutz, Impressum; auf Speiseplan und Karte ohne
+  Link auf sich selbst), damit man von jeder Seite zu jeder Seite kommt.
 
 Lokaler Build (benötigt bash, curl, optional python3): `bash ci/build-pages.sh` → `public/`.
 
@@ -140,7 +158,7 @@ Einrichtung:
 1. *Build → Pipeline schedules → New schedule*: `30 8 * * *` (täglich 08:30),
    Zeitzone Europe/Berlin, Ziel-Branch = Default-Branch.
 2. Optional: CI/CD-Variablen (*Settings → CI/CD → Variables*), wie bei GitHub
-   (`IMPRINT_*`, `PRIVACY_URL`, `SPEISEPLAN_XML_URL`), zusätzlich:
+   (`IMPRINT_*`, `PRIVACY_URL`, `SPEISEPLAN_XML_URL`, `PAGES_MAP_ENABLE`), zusätzlich:
 
    | Variable | Standard | Beschreibung |
    |---|---|---|
@@ -178,7 +196,7 @@ und pusht es in die Container Registry des GitLab-Projekts (`$CI_REGISTRY_IMAGE`
   `/certs/client` als Volume bereit, `DOCKER_TLS_CERTDIR=/certs` und
   `DOCKER_CERT_PATH=/certs/client` setzen.
 
-## Extras: XML → JSON
+## Extras
 
 Nicht Teil der Web-App/des Images; eigene READMEs und Tests:
 
@@ -188,6 +206,8 @@ Nicht Teil der Web-App/des Images; eigene READMEs und Tests:
 | [extras/xml2json-php](extras/xml2json-php/README.de.md) | einzelne PHP-Datei als Webdienst (Docker: `php:8-apache`) mit einstellbarem XML-/JSON-Cache und CORS |
 | [extras/geojson-python](extras/geojson-python/README.de.md) | eigenständiges Python-Skript: Standorte der Mensen aus `Speiseplan.json` / `locations.json` als GeoJSON (Pages: `locations.geojson`) |
 | [extras/geojson-php](extras/geojson-php/README.de.md) | dasselbe als eigenständige PHP-Datei / Webdienst (auch im xml2json-php-Image: `/geojson.php`) |
+| [extras/map](extras/map/README.de.md) | Karte der Mensen (Leaflet + OpenStreetMap, Suche, Standort); Docker-Image (NGINX) und auf Pages unter `/map/` |
+| [extras/all-in-one](extras/all-in-one/README.de.md) | Docker Compose: Speiseplan, Karte und JSON-Dienst hinter einem NGINX-Reverse-Proxy (ein Port) |
 
 Beide erzeugen für dieselbe XML byte-identisches JSON (außer `generated` / `source`).
 Ändert sich die Bereinigung in `html/app.js`, beide Umwandler mit anpassen. Die Ausgabeorte
@@ -200,10 +220,11 @@ für beide Umwandler werden nur in [extras/locations.json](extras/locations.json
 |---|---|
 | `html/index.html` | Markup + statische i18n-Texte (`data-i18n`) |
 | `html/app.js` | Laden/Parsen der XML, i18n-Tabelle, Darstellung |
+| `html/env.js` | optionale Fußzeilen-Links der Bereitstellung (leer; Docker: NGINX, Pages: Build-Skript) |
 | `html/style.css` | Styles (hell / dunkel) |
 | `nginx/default.conf.template` | NGINX-Konfiguration (XML-Proxy + Cache), Umgebungsvariablen per `envsubst` |
 | `nginx/security-headers.conf` | Sicherheits-Header (CSP: nur gleicher Ursprung) |
-| `ci/build-pages.sh` | baut die Pages-Seite (`public/`): App + XML + JSON + `locations.geojson` + optionale Rechtsseiten |
+| `ci/build-pages.sh` | baut die Pages-Seite (`public/`): App + XML + JSON + `locations.geojson` + Karte (`map/`) + optionale Rechtsseiten |
 | `legal/` | Impressum / Datenschutz, nur auf Pages veröffentlicht |
 | `.github/workflows/deploy_pages.yml` | Veröffentlichung auf GitHub Pages |
 | `.github/workflows/build_docker_images.yaml` | Docker-Image-Build (GitHub Container Registry) |

@@ -1,0 +1,18 @@
+services:
+  map:
+    build:
+      context: ..   # extras/
+      dockerfile: map/Dockerfile
+    image: ghcr.io/tob1as/mainz-mensa-speiseplan:map
+    container_name: mainz-mensa-map
+    restart: unless-stopped
+    ports:
+      - "8084:8080/tcp"
+    #environment:   # defaults: GitHub Pages of the project (see Dockerfile / README)
+    #  GEOJSON_URL: "https://tob1as.github.io/mainz-mensa-speiseplan/locations.geojson"
+    #  SPEISEPLAN_URL: "https://tob1as.github.io/mainz-mensa-speiseplan/"
+    #  GEOCODER_URL: "https://nominatim.openstreetmap.org/search"   # "" = no address search
+    #  IMPRINT_URL: "https://example.com/imprint"   # "" = no link
+    #  PRIVACY_URL: "https://example.com/privacy"   # "" = no link
+    security_opt:
+      - no-new-privileges:true

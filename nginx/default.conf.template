@@ -4,7 +4,14 @@
 # (20-envsubst-on-templates.sh) replaces ${VARIABLES} that are defined as
 # environment variables and writes the result to /etc/nginx/conf.d/.
 #   SPEISEPLAN_XML_URL     upstream XML (default: Studierendenwerk Mainz)
-#   SPEISEPLAN_CACHE_TIME  how long a fetched XML is reused (default: 1h)
+#   XML_CACHE_TTL          seconds a fetched XML is reused (default: 3600; same
+#                          variable name as in extras/xml2json-php)
+#   MAP_URL                footer link "Map", "" = no link          -> env.js
+#   SOURCE_URL             footer link "Source code", "" = no link  -> env.js
+#   SOURCE_ICON            icon of that link: github | gitlab       -> env.js
+#   IMPRINT_URL            footer link "Imprint", "" = no link      -> env.js
+#   PRIVACY_URL            footer link "Privacy", "" = no link      -> env.js
+#                          (URL values must not contain quotes)
 #   NGINX_LOCAL_RESOLVERS  DNS servers from /etc/resolv.conf (set by the
 #                          entrypoint because NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1)
 
@@ -28,6 +35,15 @@ server {
 
     location / {
         try_files $uri $uri/ =404;
+    }
+
+    # Deployment settings for app.js (replaces the empty html/env.js).
+    location = /env.js {
+        default_type application/javascript;
+        # add_header in a location disables inheritance -> include again.
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Cache-Control "no-cache" always;
+        return 200 'window.SPEISEPLAN_ENV = { mapUrl: "${MAP_URL}", sourceUrl: "${SOURCE_URL}", sourceIcon: "${SOURCE_ICON}", imprintUrl: "${IMPRINT_URL}", privacyUrl: "${PRIVACY_URL}" };\n';
     }
 
     # Same-origin copy of the upstream XML -> no CORS needed in the browser.
@@ -57,11 +73,11 @@ server {
         proxy_connect_timeout 5s;
         proxy_read_timeout 20s;
 
-        # Cache: fetch at most every SPEISEPLAN_CACHE_TIME, serve stale content
+        # Cache: fetch at most every XML_CACHE_TTL seconds, serve stale content
         # if the upstream is down, revalidate with If-Modified-Since.
         proxy_cache speiseplan;
         proxy_cache_key "speiseplan";
-        proxy_cache_valid 200 ${SPEISEPLAN_CACHE_TIME};
+        proxy_cache_valid 200 ${XML_CACHE_TTL}s;
         proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504;
         proxy_cache_background_update on;
         proxy_cache_lock on;

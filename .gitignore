@@ -5,3 +5,5 @@ html/Speiseplan.xml
 extras/xml2json-python/out/
 extras/**/Speiseplan.json
 extras/**/Speiseplan.xml
+# self-hosted Leaflet of the map (see extras/map/README.md), not part of the repo
+extras/map/html/vendor/

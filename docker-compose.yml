@@ -14,7 +14,11 @@ services:
       - "8080:8080/tcp"
     #environment:
     #  SPEISEPLAN_XML_URL: "https://www.studierendenwerk-mainz.de/speiseplan/Speiseplan.xml"
-    #  SPEISEPLAN_CACHE_TIME: "1h"
+    #  XML_CACHE_TTL: "3600"   # seconds
+    #  # optional footer links ("" = no link)
+    #  MAP_URL: "https://map.example.com/"
+    #  IMPRINT_URL: "https://example.com/imprint"
+    #  PRIVACY_URL: "https://example.com/privacy"
     security_opt:
       - no-new-privileges:true
     healthcheck:

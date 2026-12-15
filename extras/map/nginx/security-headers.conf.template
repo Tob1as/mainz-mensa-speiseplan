@@ -1,0 +1,12 @@
+# Security headers of the map (TEMPLATE, see default.conf.template; included in server
+# and in locations that use add_header). Differences to the menu app (nginx/ in the root):
+#   - geolocation=(self): "My location" button
+#   - Referrer-Policy: OpenStreetMap tiles/Nominatim expect a Referer (usage policies)
+#   - CSP: Leaflet from unpkg.com, OSM tiles, GeoJSON + address search (absolute URLs
+#     only, see map in default.conf.template; for self-hosted Leaflet remove
+#     https://unpkg.com, see README)
+add_header X-Content-Type-Options "nosniff" always;
+add_header X-Frame-Options "DENY" always;
+add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+add_header Permissions-Policy "camera=(), microphone=(), geolocation=(self)" always;
+add_header Content-Security-Policy "default-src 'none'; script-src 'self' https://unpkg.com; style-src 'self' https://unpkg.com; img-src 'self' data: https://tile.openstreetmap.org https://unpkg.com; connect-src 'self' $geojson_csp_source $geocoder_csp_source; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" always;

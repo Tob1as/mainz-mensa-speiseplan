@@ -45,16 +45,40 @@ Or with [docker-compose.yml](docker-compose.yml) (includes commented Traefik lab
 docker compose up -d
 ```
 
+Menu, [map](extras/map/README.md) and JSON together behind one port:
+[extras/all-in-one](extras/all-in-one/README.md).
+
 The image (NGINX, port `8080`, non-root; amd64, arm64, arm/v7, ppc64le, riscv64, s390x, 386)
 serves the app and fetches the menu from the Studierendenwerk, cached for 1 hour.
 
 | Environment variable | Default | Description |
 |---|---|---|
 | `SPEISEPLAN_XML_URL` | `https://www.studierendenwerk-mainz.de/speiseplan/Speiseplan.xml` | source of the menu |
-| `SPEISEPLAN_CACHE_TIME` | `1h` | how long a fetched menu is reused (NGINX time, e.g. `30m`, `2h`) |
+| `XML_CACHE_TTL` | `3600` | seconds a fetched menu is reused |
+| `MAP_URL` | *(empty)* | link "Map" in the footer, e.g. to the [map](extras/map/README.md) (empty = no link) |
+| `PRIVACY_URL` | *(empty)* | link "Privacy" to your existing privacy policy (empty = no link) |
+| `IMPRINT_URL` | *(empty)* | link "Imprint" to your existing imprint (empty = no link) |
 
-The app can also be hosted as a static site (GitHub / GitLab Pages), see
-[DEVELOPMENT.md](DEVELOPMENT.md).
+The image does not contain an imprint or privacy policy; the links point to your own pages.
+
+## Run it yourself (without Docker)
+
+The files in [html/](html/) are a static app for any web server. The app loads the menu from
+`Speiseplan.xml` next to `index.html` (same server; the Studierendenwerk server does not allow
+loading it from other websites). Provide that file in one of these ways:
+
+- **Reverse proxy** for `/Speiseplan.xml` to
+  `https://www.studierendenwerk-mainz.de/speiseplan/Speiseplan.xml`
+  (NGINX example with cache: [nginx/default.conf.template](nginx/default.conf.template)).
+- **Scheduled download** (e.g. cron, hourly or daily):
+  ```bash
+  curl -fsSLR -o /var/www/speiseplan/Speiseplan.xml.tmp https://www.studierendenwerk-mainz.de/speiseplan/Speiseplan.xml \
+    && mv /var/www/speiseplan/Speiseplan.xml.tmp /var/www/speiseplan/Speiseplan.xml
+  ```
+- **Static build** like GitHub / GitLab Pages: `bash ci/build-pages.sh` → `public/`,
+  see [DEVELOPMENT.md](DEVELOPMENT.md).
+
+Optional links (map, imprint, privacy) are set in [html/env.js](html/env.js).
 
 ## Menu as JSON
 

@@ -15,7 +15,7 @@ COPY locations.json /usr/local/share/mainz-mensa-speiseplan/locations.json
 # Canteen list (override by mounting your own file and setting this variable); the GeoJSON
 # script reads it directly (no download).
 ENV LOCATIONS_FILE="/usr/local/share/mainz-mensa-speiseplan/locations.json" \
-    GEOJSON_SOURCE="/usr/local/share/mainz-mensa-speiseplan/locations.json"
+    GEOJSON_INPUT="/usr/local/share/mainz-mensa-speiseplan/locations.json"
 
 # Non-root; on Linux start with --user "$(id -u):$(id -g)" to write into the mounted directory.
 USER 65534:65534

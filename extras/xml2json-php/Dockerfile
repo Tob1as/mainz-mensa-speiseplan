@@ -25,7 +25,7 @@ ENV SPEISEPLAN_XML_URL="https://www.studierendenwerk-mainz.de/speiseplan/Speisep
     JSON_CACHE_TTL="900" \
     CACHE_DIR="/tmp/speiseplan-cache" \
     LOCATIONS_FILE="/var/www/locations.json" \
-    GEOJSON_SOURCE="/var/www/locations.json"
+    GEOJSON_INPUT="/var/www/locations.json"
 
 USER www-data
 EXPOSE 8080

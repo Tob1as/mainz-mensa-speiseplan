@@ -10,7 +10,8 @@
 #     IMPRINT_URL, PRIVACY_URL, IMPRINT_NAME, IMPRINT_STREET, IMPRINT_ZIP,
 #     IMPRINT_CITY, IMPRINT_COUNTRY, IMPRINT_EMAIL, IMPRINT_PHONE,
 #     IMPRINT_RESPONSIBLE, HOSTING_PROVIDER, HOSTING_PRIVACY_URL,
-#     SPEISEPLAN_XML_URL, PAGES_IMAGE, DOCKER_VERSION, DOCKER_PLATFORMS
+#     SPEISEPLAN_XML_URL, PAGES_MAP_ENABLE (default true: map under /map/),
+#     PAGES_IMAGE, DOCKER_VERSION, DOCKER_PLATFORMS
 #     (project variables override the defaults below)
 
 stages:
@@ -123,4 +124,5 @@ pages:
         - extras/xml2json-python/speiseplan_xml2json.py
         - extras/geojson-python/speiseplan_geojson.py
         - extras/locations.json
+        - extras/map/html/**/*
         - .gitlab-ci.yml

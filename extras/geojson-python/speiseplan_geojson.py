@@ -146,7 +146,7 @@ def main():
     p = argparse.ArgumentParser(description="Create a GeoJSON file with the canteen locations "
                                 "from Speiseplan.json or locations.json.")
     p.add_argument("-i", "--input", metavar="FILE|URL",
-                   help=f"Speiseplan.json or locations.json (default: $GEOJSON_SOURCE or {DEFAULT_SOURCE})")
+                   help=f"Speiseplan.json or locations.json (default: $GEOJSON_INPUT or {DEFAULT_SOURCE})")
     p.add_argument("-o", "--output", help="output file (default: stdout)")
     p.add_argument("--pretty", action="store_true", help="indented JSON")
     p.add_argument("--source-url", help="value for \"source\" (default: the input if it is a URL, otherwise null)")
@@ -155,7 +155,7 @@ def main():
                    f"(default: {DEFAULT_MAX_AGE} = 30 days, 0 = always regenerate)")
     args = p.parse_args()
 
-    source = args.input or os.environ.get("GEOJSON_SOURCE") or DEFAULT_SOURCE
+    source = args.input or os.environ.get("GEOJSON_INPUT") or DEFAULT_SOURCE
     source_url = args.source_url if args.source_url is not None else (source if is_url(source) else None)
 
     if args.output and is_url(source) and args.max_age > 0 and os.path.exists(args.output):

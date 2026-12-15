@@ -1,10 +1,10 @@
 // Mainz canteen menu — static, client-side single-page app.
 //
-// Loads "Speiseplan.xml" (same origin, see XML_URL) and renders it as
+// Loads "Speiseplan.xml" (same origin, see XML_PATH) and renders it as
 // day / week / all-days view. No framework, no build step.
 //
 // Structure of this file:
-//   1. Configuration  (XML URL, canteen locations, codes legend)
+//   1. Configuration  (XML path, canteen locations, codes legend)
 //   2. i18n           (German / English UI strings)
 //   3. Helpers        (dates, holidays, DOM)
 //   4. Data           (load + parse the XML)
@@ -20,8 +20,15 @@
 // 1. Configuration
 // =====================================================================
 
-// Relative URL, so the app also works under a sub path (e.g. GitHub Pages).
-const XML_URL = "Speiseplan.xml";
+// Path of the menu XML on the SAME server as the app (relative, so the app also works
+// under a sub path, e.g. GitHub Pages). The upstream (SPEISEPLAN_XML_URL) sends no CORS
+// headers, so the file is provided by a proxy (Docker) or copied there (Pages, cron).
+const XML_PATH = "Speiseplan.xml";
+
+// Settings of this deployment from env.js (Docker: environment variables,
+// Pages: build script): footer links mapUrl, sourceUrl, sourceIcon, privacyUrl, imprintUrl.
+// Missing key = default of index.html, "" = no link.
+const DEPLOYMENT_SETTINGS = window.SPEISEPLAN_ENV || {};
 
 // Canteens in display order. "id" is the VERBRAUCHSORT of the XML.
 // Location 446 serves both the Food-Truck and the Mensa-Blitz; the website
@@ -144,7 +151,7 @@ const i18n = {
 		dataSource: "Data source", dataAsOf: "data as of",
 		disclaimer: "All information without guarantee. Please check the official menu and the labelling at the counter.",
 		source: "Source code", location: "Location",
-		imprint: "Imprint", privacy: "Privacy",
+		imprint: "Imprint", privacy: "Privacy", map: "Map",
 		hol_newYear: "New Year's Day", hol_goodFriday: "Good Friday", hol_easterMonday: "Easter Monday",
 		hol_labourDay: "Labour Day", hol_ascension: "Ascension Day", hol_whitMonday: "Whit Monday",
 		hol_corpusChristi: "Corpus Christi", hol_unity: "German Unity Day", hol_allSaints: "All Saints' Day",
@@ -180,7 +187,7 @@ const i18n = {
 		dataSource: "Datenquelle", dataAsOf: "Datenstand",
 		disclaimer: "Alle Angaben ohne Gewähr. Bitte den offiziellen Speiseplan und die Kennzeichnung an der Ausgabe beachten.",
 		source: "Quellcode", location: "Ausgabeort",
-		imprint: "Impressum", privacy: "Datenschutz",
+		imprint: "Impressum", privacy: "Datenschutz", map: "Karte",
 		hol_newYear: "Neujahr", hol_goodFriday: "Karfreitag", hol_easterMonday: "Ostermontag",
 		hol_labourDay: "Tag der Arbeit", hol_ascension: "Christi Himmelfahrt", hol_whitMonday: "Pfingstmontag",
 		hol_corpusChristi: "Fronleichnam", hol_unity: "Tag der Deutschen Einheit", hol_allSaints: "Allerheiligen",
@@ -404,7 +411,7 @@ function parseXml(text) {
 }
 
 async function loadData() {
-	const res = await fetch(XML_URL, { cache: "no-cache" });
+	const res = await fetch(XML_PATH, { cache: "no-cache" });
 	if (!res.ok) throw new Error(`HTTP ${res.status}`);
 	const lm = res.headers.get("Last-Modified");
 	lastModified = lm ? new Date(lm) : null;
@@ -750,6 +757,9 @@ function applyLang(l, persist) {
 		const key = e.getAttribute("data-i18n");
 		if (i18n[l][key]) e.textContent = i18n[l][key];
 	});
+	// Source link: the text is the platform name, the hover text says what it is.
+	const sourceLink = $("sourceLink");
+	if (sourceLink) sourceLink.title = `${t("source")}: ${sourceLink.getAttribute("href")}`;
 	$("langSelect").value = l;
 	renderLegend();
 	render();
@@ -770,6 +780,54 @@ function navigate(dir) {
 // =====================================================================
 // 7. Init
 // =====================================================================
+
+// URL from env.js: only http(s), absolute or relative to the app; "" / missing = no link.
+function configuredUrl(value) {
+	if (typeof value !== "string" || !value.trim()) return null;
+	try {
+		const url = new URL(value.trim(), location.href);
+		if (url.protocol === "http:" || url.protocol === "https:") return value.trim();
+	} catch (e) { /* invalid URL */ }
+	console.warn("env.js: ignored invalid URL", value);
+	return null;
+}
+
+// Footer link row: map | source code | privacy | imprint.
+function initFooterLinks() {
+	const footerLinks = $("footerLinks");
+	const mapUrl = configuredUrl(DEPLOYMENT_SETTINGS.mapUrl);
+	if (mapUrl) {
+		const mapItem = $("mapLinkTemplate").content.firstElementChild.cloneNode(true);
+		mapItem.querySelector("a").setAttribute("href", mapUrl);
+		footerLinks.prepend(mapItem);
+	}
+	initSourceLink();
+	for (const [i18nKey, value] of [["privacy", DEPLOYMENT_SETTINGS.privacyUrl], ["imprint", DEPLOYMENT_SETTINGS.imprintUrl]]) {
+		const url = configuredUrl(value);
+		if (url) footerLinks.append(el("li", null,
+			el("a", { href: url, rel: "noopener noreferrer" }, el("span", { "data-i18n": i18nKey, text: t(i18nKey) }))));
+	}
+}
+
+// Source link: URL and icon + text ("GitHub" | "GitLab") from env.js, otherwise as in index.html.
+function initSourceLink() {
+	const sourceLink = $("sourceLink");
+	if (Object.prototype.hasOwnProperty.call(DEPLOYMENT_SETTINGS, "sourceUrl")) {
+		if (String(DEPLOYMENT_SETTINGS.sourceUrl).trim() === "") {
+			sourceLink.closest("li").remove();
+			return;
+		}
+		const sourceUrl = configuredUrl(DEPLOYMENT_SETTINGS.sourceUrl);
+		if (sourceUrl) sourceLink.setAttribute("href", sourceUrl);
+	}
+	const sourceIcon = DEPLOYMENT_SETTINGS.sourceIcon;
+	if (sourceIcon === "gitlab") {
+		sourceLink.querySelector("svg").replaceWith($("gitlabIconTemplate").content.firstElementChild.cloneNode(true));
+		$("sourceLinkText").textContent = "GitLab";
+	} else if (sourceIcon && sourceIcon !== "github") {
+		console.warn("env.js: unknown sourceIcon (github|gitlab)", sourceIcon);
+	}
+}
 
 function showError(err) {
 	console.error(err);
@@ -820,6 +878,7 @@ function init() {
 	});
 
 	$("toolbar").hidden = true;
+	initFooterLinks();
 	applyLang(lang, false);
 	start();
 }

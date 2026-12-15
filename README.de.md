@@ -45,16 +45,40 @@ Oder mit [docker-compose.yml](docker-compose.yml) (mit auskommentierten Traefik-
 docker compose up -d
 ```
 
+Speiseplan, [Karte](extras/map/README.de.md) und JSON zusammen hinter einem Port:
+[extras/all-in-one](extras/all-in-one/README.de.md).
+
 Das Image (NGINX, Port `8080`, ohne root; amd64, arm64, arm/v7, ppc64le, riscv64, s390x, 386)
 liefert die App aus und holt den Speiseplan vom Studierendenwerk, zwischengespeichert für 1 Stunde.
 
 | Umgebungsvariable | Standard | Beschreibung |
 |---|---|---|
 | `SPEISEPLAN_XML_URL` | `https://www.studierendenwerk-mainz.de/speiseplan/Speiseplan.xml` | Quelle des Speiseplans |
-| `SPEISEPLAN_CACHE_TIME` | `1h` | wie lange ein geladener Speiseplan wiederverwendet wird (NGINX-Zeitangabe, z. B. `30m`, `2h`) |
+| `XML_CACHE_TTL` | `3600` | Sekunden, wie lange ein geladener Speiseplan wiederverwendet wird |
+| `MAP_URL` | *(leer)* | Link „Karte“ in der Fußzeile, z. B. zur [Karte](extras/map/README.de.md) (leer = kein Link) |
+| `PRIVACY_URL` | *(leer)* | Link „Datenschutz“ zu deiner bestehenden Datenschutzerklärung (leer = kein Link) |
+| `IMPRINT_URL` | *(leer)* | Link „Impressum“ zu deinem bestehenden Impressum (leer = kein Link) |
 
-Die App lässt sich auch als statische Seite betreiben (GitHub / GitLab Pages), siehe
-[DEVELOPMENT.de.md](DEVELOPMENT.de.md).
+Das Image enthält kein Impressum und keine Datenschutzerklärung; die Links zeigen auf deine eigenen Seiten.
+
+## Selbst betreiben (ohne Docker)
+
+Die Dateien in [html/](html/) sind eine statische App für jeden Webserver. Die App lädt den Speiseplan
+aus `Speiseplan.xml` neben der `index.html` (gleicher Server; der Server des Studierendenwerks erlaubt
+kein Laden von anderen Webseiten). Diese Datei auf eine der folgenden Arten bereitstellen:
+
+- **Reverse Proxy** für `/Speiseplan.xml` auf
+  `https://www.studierendenwerk-mainz.de/speiseplan/Speiseplan.xml`
+  (NGINX-Beispiel mit Cache: [nginx/default.conf.template](nginx/default.conf.template)).
+- **Regelmäßiger Download** (z. B. cron, stündlich oder täglich):
+  ```bash
+  curl -fsSLR -o /var/www/speiseplan/Speiseplan.xml.tmp https://www.studierendenwerk-mainz.de/speiseplan/Speiseplan.xml \
+    && mv /var/www/speiseplan/Speiseplan.xml.tmp /var/www/speiseplan/Speiseplan.xml
+  ```
+- **Statischer Build** wie bei GitHub / GitLab Pages: `bash ci/build-pages.sh` → `public/`,
+  siehe [DEVELOPMENT.de.md](DEVELOPMENT.de.md).
+
+Optionale Links (Karte, Impressum, Datenschutz) stehen in [html/env.js](html/env.js).
 
 ## Speiseplan als JSON
 

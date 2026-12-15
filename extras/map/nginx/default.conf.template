@@ -1,0 +1,64 @@
+# nginx server for the canteen map (static files).
+#
+# This is a TEMPLATE: at container start the official nginx entrypoint
+# (20-envsubst-on-templates.sh) replaces ${VARIABLES} that are defined as
+# environment variables (defaults: Dockerfile) and writes the result to /etc/nginx/conf.d/.
+#   GEOJSON_URL     GeoJSON of the locations            -> env.js + CSP connect-src
+#   SPEISEPLAN_URL  menu web app (links)                -> env.js
+#   SOURCE_URL      source code link                    -> env.js
+#   SOURCE_ICON     icon of that link (github|gitlab)   -> env.js
+#   GEOCODER_URL    address search, "" = disabled       -> env.js + CSP connect-src
+#   IMPRINT_URL     imprint link, "" = no link          -> env.js
+#   PRIVACY_URL     privacy link, "" = no link          -> env.js
+# Values must not contain quotes (" or ').
+
+server_tokens off;
+
+# CSP connect-src: only absolute URLs; relative ones (e.g. "../json/geojson.php" behind
+# a reverse proxy) are same origin and already allowed by 'self'.
+map "${GEOJSON_URL}" $geojson_csp_source {
+    "~^https?://"  "${GEOJSON_URL}";
+    default        "";
+}
+map "${GEOCODER_URL}" $geocoder_csp_source {
+    "~^https?://"  "${GEOCODER_URL}";
+    default        "";
+}
+
+server {
+    listen       8080;
+    listen  [::]:8080;
+    server_name  _;
+
+    root   /usr/share/nginx/html;
+    index  index.html;
+
+    include /etc/nginx/conf.d/snippets/map-security-headers.conf;
+
+    gzip on;
+    gzip_types text/css application/javascript application/json application/geo+json;
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+
+    # Deployment settings for config.js (replaces the empty html/env.js).
+    location = /env.js {
+        default_type application/javascript;
+        # add_header in a location disables inheritance -> include again.
+        include /etc/nginx/conf.d/snippets/map-security-headers.conf;
+        add_header Cache-Control "no-cache" always;
+        return 200 'window.MAINZMAP_ENV = { geojsonUrl: "${GEOJSON_URL}", speiseplanUrl: "${SPEISEPLAN_URL}", sourceUrl: "${SOURCE_URL}", sourceIcon: "${SOURCE_ICON}", geocoderUrl: "${GEOCODER_URL}", imprintUrl: "${IMPRINT_URL}", privacyUrl: "${PRIVACY_URL}" };\n';
+    }
+
+    location = /favicon.ico { log_not_found off; access_log off; }
+    location = /robots.txt  { log_not_found off; access_log off; }
+
+    location /nginx_status {
+        stub_status on;
+        access_log off;
+        allow 127.0.0.1;
+        allow ::1;
+        deny all;
+    }
+}
