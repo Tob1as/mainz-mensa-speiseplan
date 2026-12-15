@@ -197,7 +197,7 @@
 		} else if (CFG.speiseplanUrl) {
 			const link = el("a", "mm-menu", t("menu"));
 			link.href = menuLink(p.id);
-			link.target = "_blank";
+			link.target = "_blank"; // new tab, the map stays open (remove this line for the same tab)
 			link.rel = "noopener";
 			box.append(link);
 		}
@@ -263,9 +263,9 @@
 		const u = new URL(l.url, location.href);
 		if (l.lang) u.searchParams.set("lang", lang);
 		const a = el("a");
-		a.href = u.href;
-		a.target = "_blank";
+		a.href = u.href; // own pages: same tab (no target)
 		a.rel = "noopener noreferrer";
+		a.dataset.ownLink = "";
 		a.title = `${label(l.title)}: ${u.href.replace(/[?&]lang=(de|en)$/, "")}`;
 		const icon = linkIcon(l.icon);
 		if (icon) a.append(icon);
@@ -278,6 +278,15 @@
 		const ctl = map.attributionControl;
 		ctl.setPrefix(links.join(sep) + sep + ctl.options.prefix);
 	}
+	// Other links at the bottom right (Leaflet, OpenStreetMap) open in a new tab. Set on click,
+	// because Leaflet re-renders the attribution (their HTML stays unchanged).
+	map.attributionControl.getContainer().addEventListener("click", e => {
+		const a = e.target.closest("a");
+		if (a && !a.hasAttribute("data-own-link")) {
+			a.target = "_blank";
+			a.rel = "noopener noreferrer";
+		}
+	});
 
 	// --- position in the address bar: #map=<zoom>/<lat>/<lng> (like openstreetmap.org)
 	function parseHash() {
