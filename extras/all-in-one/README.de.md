@@ -37,11 +37,35 @@ In [docker-compose.yml](docker-compose.yml):
 Speiseplan-App und JSON-Dienst holen die XML jeweils selbst beim Studierendenwerk (eigene Caches,
 unabhängig voneinander). Die Karte braucht nur die Standorte (`locations.json` im Image), nicht die XML.
 
+## Hinter Traefik oder einem eigenen Reverse-Proxy
+
+[docker-compose.proxy-ip.yml](docker-compose.proxy-ip.yml) sorgt dafür, dass die Logs aller Dienste
+die Client-IP (aus `X-Forwarded-For`) statt der IP des vorgeschalteten Proxys zeigen. Sie enthält
+außerdem die Traefik-Labels (auskommentiert).
+
+1. Das vertrauenswürdige Subnetz (Standard `172.16.0.0/12`) in [nginx/realip.conf](nginx/realip.conf)
+   und [apache/remoteip.conf](apache/remoteip.conf) auf die Docker-Netze deines Proxys und dieses
+   Projekts setzen (`docker network inspect mynetwork mainz-mensa-all-in-one_default`).
+2. Traefik: `ports`, `networks`, `labels` von `proxy` und `networks` am Ende der Datei einkommentieren.
+3. Mit beiden Dateien starten:
+
+   ```bash
+   docker compose -f docker-compose.yml -f docker-compose.proxy-ip.yml up -d --build
+   ```
+
+Nur hinter einem Proxy verwenden: Sonst kommen Clients über das Docker-Gateway (im vertrauenswürdigen
+Subnetz) und könnten ihre IP fälschen.
+
+- Eigener NGINX davor: Er muss `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` senden.
+- IPv6-Adressen der Clients kommen nur an, wenn Traefik bzw. dein Proxy selbst IPv6 empfängt (z. B.
+  Docker-Netz mit aktiviertem IPv6 oder Host-Netz). Läuft eine Verbindung zwischen den Proxys über
+  IPv6, deren IPv6-Subnetz eintragen.
+
 ## Dateien
 
 | Datei | Inhalt |
 |---|---|
-| [docker-compose.yml](docker-compose.yml) | Dienste `proxy`, `speiseplan`, `map`, `json` (auskommentierte Traefik-Labels an `proxy`) |
+| [docker-compose.yml](docker-compose.yml) | Dienste `proxy`, `speiseplan`, `map`, `json` |
+| [docker-compose.proxy-ip.yml](docker-compose.proxy-ip.yml) | optionales Override: Client-IP in den Logs, Traefik-Labels (auskommentiert) |
 | [nginx/default.conf](nginx/default.conf) | Proxy-Routen; die Sicherheits-Header kommen von den Diensten selbst |
-
-Hinter Traefik: `networks` und `labels` von `proxy` einkommentieren und dessen `ports` entfernen.
+| [nginx/realip.conf](nginx/realip.conf), [apache/remoteip.conf](apache/remoteip.conf) | vertrauenswürdige Proxys für das Override (NGINX / Apache) |

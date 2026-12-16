@@ -3,6 +3,7 @@
 #   http://localhost:8080/map/    map
 #   http://localhost:8080/json/   menu as JSON (/json/geojson.php = locations for the map)
 # Start (builds the images from this repository):  docker compose up -d --build
+# Behind Traefik or your own reverse proxy: see docker-compose.proxy-ip.yml
 name: mainz-mensa-all-in-one
 
 # Links shown on all pages (menu + map); empty = no link. Use absolute URLs.
@@ -24,27 +25,6 @@ services:
       - json
     security_opt:
       - no-new-privileges:true
-    #networks:
-    #  - default
-    #  - mynetwork  # traefik
-    #labels:
-    #  - "traefik.enable=true"
-    #  - "traefik.docker.network=mynetwork"
-    #  - "traefik.http.services.speiseplan.loadbalancer.server.port=8080"
-    #  - "traefik.http.services.speiseplan.loadbalancer.server.scheme=http"
-    #  # http
-    #  - "traefik.http.routers.speiseplan-http.rule=Host(`speiseplan.example.com`)"
-    #  - "traefik.http.routers.speiseplan-http.entrypoints=web"
-    #  - "traefik.http.routers.speiseplan-http.service=speiseplan"
-    #  # https
-    #  - "traefik.http.routers.speiseplan-https.tls=true"
-    #  - "traefik.http.routers.speiseplan-https.rule=Host(`speiseplan.example.com`)"
-    #  - "traefik.http.routers.speiseplan-https.entrypoints=websecure"
-    #  - "traefik.http.routers.speiseplan-https.service=speiseplan"
-    #  # middleware: http to https redirect
-    #  - "traefik.http.routers.speiseplan-http.middlewares=speiseplan-https@docker"
-    #  - "traefik.http.middlewares.speiseplan-https.redirectscheme.scheme=https"
-    #  - "traefik.http.middlewares.speiseplan-https.redirectscheme.permanent=true"
 
   # menu app (root Dockerfile)
   speiseplan:
@@ -88,7 +68,3 @@ services:
       JSON_CACHE_TTL: "900"   # seconds, 0 = no cache
     security_opt:
       - no-new-privileges:true
-
-#networks:
-#  mynetwork:  # traefik
-#    external: true

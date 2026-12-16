@@ -1,0 +1,49 @@
+# Optional override for running behind Traefik or your own reverse proxy:
+# the logs of all services show the client IP (from X-Forwarded-For) instead of the proxy IP.
+# Only use it behind such a proxy and adjust the trusted subnet in nginx/realip.conf and
+# apache/remoteip.conf first (see README.md).
+#   docker compose -f docker-compose.yml -f docker-compose.proxy-ip.yml up -d --build
+
+services:
+  proxy:
+    volumes:
+      - ./nginx/realip.conf:/etc/nginx/conf.d/realip.conf:ro
+    # Traefik: uncomment ports, networks, labels and the networks at the end of the file.
+    #ports: !reset []   # no published port (Docker Compose 2.24.4+)
+    #networks:
+    #  - default
+    #  - mynetwork  # traefik
+    #labels:
+    #  - "traefik.enable=true"
+    #  - "traefik.docker.network=mynetwork"
+    #  - "traefik.http.services.speiseplan.loadbalancer.server.port=8080"
+    #  - "traefik.http.services.speiseplan.loadbalancer.server.scheme=http"
+    #  # http
+    #  - "traefik.http.routers.speiseplan-http.rule=Host(`speiseplan.example.com`)"
+    #  - "traefik.http.routers.speiseplan-http.entrypoints=web"
+    #  - "traefik.http.routers.speiseplan-http.service=speiseplan"
+    #  # https
+    #  - "traefik.http.routers.speiseplan-https.tls=true"
+    #  - "traefik.http.routers.speiseplan-https.rule=Host(`speiseplan.example.com`)"
+    #  - "traefik.http.routers.speiseplan-https.entrypoints=websecure"
+    #  - "traefik.http.routers.speiseplan-https.service=speiseplan"
+    #  # middleware: http to https redirect
+    #  - "traefik.http.routers.speiseplan-http.middlewares=speiseplan-https@docker"
+    #  - "traefik.http.middlewares.speiseplan-https.redirectscheme.scheme=https"
+    #  - "traefik.http.middlewares.speiseplan-https.redirectscheme.permanent=true"
+
+  speiseplan:
+    volumes:
+      - ./nginx/realip.conf:/etc/nginx/conf.d/realip.conf:ro
+
+  map:
+    volumes:
+      - ./nginx/realip.conf:/etc/nginx/conf.d/realip.conf:ro
+
+  json:
+    volumes:
+      - ./apache/remoteip.conf:/etc/apache2/conf-enabled/remoteip.conf:ro
+
+#networks:
+#  mynetwork:  # traefik
+#    external: true
