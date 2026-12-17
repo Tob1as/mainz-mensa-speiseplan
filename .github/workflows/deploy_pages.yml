@@ -24,11 +24,8 @@ on:
   # Allow manual runs from the Actions tab (always deploys).
   workflow_dispatch:
 
-# Permissions required by the GitHub Pages deployment actions.
-permissions:
-  contents: read
-  pages: write
-  id-token: write
+# No permissions by default; each job requests only what it needs.
+permissions: {}
 
 jobs:
   # Decides whether this run should deploy: always for push / manual runs;
@@ -37,6 +34,7 @@ jobs:
   schedule:
     runs-on: ubuntu-latest
     if: ${{ !github.event.repository.fork }}
+    timeout-minutes: 5
     outputs:
       run: ${{ steps.check.outputs.run }}
     steps:
@@ -60,17 +58,18 @@ jobs:
           echo "run=$run" >> "$GITHUB_OUTPUT"
           echo "event: $EVENT_NAME, run: $run"
 
-  deploy:
+  # Builds the site and uploads it as Pages artifact (if it should be deployed).
+  build:
     needs: schedule
     if: ${{ needs.schedule.outputs.run == 'true' }}
     runs-on: ubuntu-latest
-    # Only one deployment at a time; newer runs cancel in-progress runs.
-    concurrency:
-      group: pages
-      cancel-in-progress: true
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: read  # configure-pages reads the Pages site (base_url)
+    outputs:
+      deploy: ${{ steps.changes.outputs.deploy }}
+      artifact: ${{ steps.changes.outputs.artifact }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -119,6 +118,7 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           DEPLOYED_XML_URL: ${{ steps.pages.outputs.base_url }}/Speiseplan.xml
+          RUN_ATTEMPT: ${{ github.run_attempt }}
         run: |
           set -euo pipefail
           deploy=true
@@ -130,15 +130,39 @@ jobs:
             fi
           fi
           echo "deploy=$deploy" >> "$GITHUB_OUTPUT"
+          echo "artifact=github-pages-${RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
           echo "event: $EVENT_NAME, deploy: $deploy"
 
+      # Artifact name per run attempt: artifacts of earlier attempts stay in the
+      # run, so "Re-run all jobs" would otherwise find two "github-pages"
+      # artifacts. "Re-run failed jobs" only repeats deploy, which reuses this
+      # job's output (and thus the artifact of the earlier attempt).
       - name: Upload static site
         if: steps.changes.outputs.deploy == 'true'
         uses: actions/upload-pages-artifact@v5
         with:
           path: public
+          name: ${{ steps.changes.outputs.artifact }}
 
+  deploy:
+    needs: build
+    if: ${{ needs.build.outputs.deploy == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    # One deployment at a time; a running deployment is never cancelled
+    # (newer runs wait, only the latest waiting run is kept).
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Deploy to GitHub Pages
-        if: steps.changes.outputs.deploy == 'true'
         id: deployment
         uses: actions/deploy-pages@v5
+        with:
+          artifact_name: ${{ needs.build.outputs.artifact }}
