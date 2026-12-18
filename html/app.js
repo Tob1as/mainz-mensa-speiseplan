@@ -4,7 +4,7 @@
 // day / week / all-days view. No framework, no build step.
 //
 // Structure of this file:
-//   1. Configuration  (XML path, canteen locations, codes legend)
+//   1. Configuration  (XML path, canteen locations, counters, codes legend)
 //   2. i18n           (German / English UI strings)
 //   3. Helpers        (dates, holidays, DOM)
 //   4. Data           (load + parse the XML)
@@ -29,6 +29,12 @@ const XML_PATH = "Speiseplan.xml";
 // Pages: build script): footer links mapUrl, sourceUrl, sourceIcon, privacyUrl, imprintUrl.
 // Missing key = default of index.html, "" = no link.
 const DEPLOYMENT_SETTINGS = window.SPEISEPLAN_ENV || {};
+
+// Counter grouping (see COUNTERS) is on by default. Fallback if the Studierendenwerk
+// changes its counters: env.js counterGrouping "false" (Docker: COUNTER_GROUPING) turns it
+// off for everyone -> flat list in XML order; URL ?counters=0|1 overrides it (quick test,
+// not stored).
+const isOff = v => ["false", "0", "off", "no"].includes(String(v).trim().toLowerCase());
 
 // Canteens in display order. "id" is the VERBRAUCHSORT of the XML.
 // Location 446 serves both the Food-Truck and the Mensa-Blitz; the website
@@ -65,6 +71,81 @@ const MEAT_CODES = ["S", "G", "R"];
 // canteens supplied by the central kitchen (in Bingen the stew is a portion).
 const STEW_TYP = 102;
 const CENTRAL_KITCHEN = "Küche Zentralmensa";
+
+// Counters ("Theken") like on the official website. The XML has no counter field;
+// the website assigns each TYP to a counter per canteen (own, unpublished table).
+// This table was derived by comparing website and XML (December 2026); how to check
+// and update it: DEVELOPMENT.md, section "Counters".
+//   name   counter name (de/en), website order
+//   types  TYP values in display order
+//   speise optional regex on SPEISE for rows with an unknown TYP (guess)
+//   extra  side counter (website "specialcounter"): only shown when it has dishes,
+//          no label at its dishes (all of the same kind); main counters are always
+//          shown ("not served today" when empty)
+//   note   i18n key of a fixed hint shown below the counter name
+// Rows with a TYP not listed here go to the group "More dishes" (nothing is lost).
+// Canteens without an entry (Mensa-Blitz, Food-Truck, Döner-Mobil) are not grouped.
+const COUNTER_SIDES = { de: "Beilagen", en: "Side dishes" };
+const COUNTER_SOUP = { de: "Tagessuppe", en: "Soup of the day" };
+const COUNTER_STEW = { de: "Eintopf", en: "Stew" };
+
+// Small label at a dish in the grouped view (instead of the XML SPEISE, e.g.
+// "Ausgabe 1.1 ZM"): kind of dish by TYP. Dishes of main counters without an entry
+// here get no label; rows in "More dishes" without an entry show SPEISE.
+const DISH_LABELS = {
+	18: { de: "Beilagensalat", en: "Side salad" },
+	100: COUNTER_SOUP,
+	[STEW_TYP]: COUNTER_STEW,
+	103: { de: "Würstchen", en: "Sausages" },
+	200: { de: "Beilage", en: "Side dish" },
+	201: { de: "Pommes frites", en: "Fries" },
+	202: { de: "Beilage", en: "Side dish" },
+	204: { de: "One Pot", en: "One pot" },
+	[SALAD_BUFFET_TYP]: { de: "Salatbuffet", en: "Salad buffet" }
+};
+const COUNTERS = {
+	"310": [ // Zentralmensa
+		{ name: { de: "1 Auswahl-Theke", en: "1 Choice counter" }, types: [110, 112, STEW_TYP, SALAD_BUFFET_TYP] },
+		{ name: { de: "Ausgabe 2", en: "Counter 2" }, types: [], speise: /^Ausgabe 2\b/i }, // TYP unknown (empty since Dec 2026)
+		{ name: { de: "3/4 Menü-Theke", en: "3/4 Set menu counter" }, types: [120, 121], note: "noteMenuIncluded" },
+		{ name: COUNTER_SIDES, types: [200, 202], extra: true },
+		{ name: COUNTER_SOUP, types: [100], extra: true, note: "noteSoupMenuOnly" }
+	],
+	"312": [ // Mensaria
+		{ name: { de: "Ausgabe 1", en: "Counter 1" }, types: [304] },
+		{ name: { de: "Ausgabe 2", en: "Counter 2" }, types: [303] }, // TYP 303 "Ausgabe 2 Mensaria" (not verified on the website yet)
+		{ name: { de: "Ausgabe 3", en: "Counter 3" }, types: [302] },
+		{ name: COUNTER_STEW, types: [STEW_TYP], extra: true }
+	],
+	"370": [ // Mensa Bambus
+		{ name: { de: "Ausgabe 1", en: "Counter 1" }, types: [170] },
+		{ name: { de: "2 Aktions-Theke", en: "2 Special counter" }, types: [300] },
+		{ name: { de: "One Pot (ab 15 Uhr)", en: "One pot (from 3 pm)" }, types: [204], extra: true },
+		{ name: COUNTER_STEW, types: [STEW_TYP], extra: true }
+	],
+	"425": [ // Mensa ReWi
+		{ name: { de: "Essen 1", en: "Meal 1" }, types: [180] },
+		{ name: { de: "Essen 2", en: "Meal 2" }, types: [187] },
+		{ name: { de: "Bowl", en: "Bowl" }, types: [182] },
+		{ name: { de: "Beilage", en: "Side dish" }, types: [200], extra: true },
+		{ name: COUNTER_SOUP, types: [100], extra: true },
+		{ name: COUNTER_STEW, types: [STEW_TYP], extra: true }
+	],
+	"340": [ // Mensa K3
+		{ name: { de: "Menü 1", en: "Set menu 1" }, types: [120], note: "noteMenuIncluded" },
+		{ name: { de: "Menü 2", en: "Set menu 2" }, types: [121], note: "noteMenuIncluded" },
+		{ name: { de: "Snack", en: "Snack" }, types: [163] },
+		{ name: COUNTER_SOUP, types: [100], extra: true },
+		{ name: COUNTER_STEW, types: [STEW_TYP], extra: true }
+	],
+	"360": [ // Mensa Bingen
+		{ name: { de: "Ausgabe 1", en: "Counter 1" }, types: [150] },
+		{ name: { de: "2 Aktions-Theke", en: "2 Special counter" }, types: [151] },
+		{ name: { de: "Ausgabe 3", en: "Counter 3" }, types: [152] }, // TYP 152 "Bingen Snack/Aktion" (guess)
+		{ name: COUNTER_SIDES, types: [200, 201], extra: true },
+		{ name: COUNTER_STEW, types: [STEW_TYP], extra: true }
+	]
+};
 
 // Additives / allergens (legend of the official website).
 const CODES = {
@@ -130,6 +211,9 @@ const i18n = {
 		filters: "Filters", diet: "Diet",
 		dietAll: "All dishes", dietVeggie: "Vegetarian", dietVegan: "Vegan",
 		exclude: "Exclude dishes containing", resetFilters: "Reset filters",
+		counterEmpty: "Not served today", counterOther: "More dishes",
+		noteMenuIncluded: "Soup and dessert of the day are included with the main dishes.",
+		noteSoupMenuOnly: "Only available as part of the set menu at the set menu counter.",
 		loading: "Loading menu …",
 		loadError: "The menu could not be loaded.", retry: "Retry",
 		weekend: "Weekend – no menu.",
@@ -166,6 +250,9 @@ const i18n = {
 		filters: "Filter", diet: "Ernährung",
 		dietAll: "Alle Gerichte", dietVeggie: "Vegetarisch", dietVegan: "Vegan",
 		exclude: "Gerichte ausblenden mit", resetFilters: "Filter zurücksetzen",
+		counterEmpty: "Heute keine Ausgabe", counterOther: "Weiteres Angebot",
+		noteMenuIncluded: "Tagessuppe & Tagesdessert sind bei den Hauptspeisen inklusive.",
+		noteSoupMenuOnly: "Nur im Menü an der Menü-Theke erhältlich.",
 		loading: "Lade Speiseplan …",
 		loadError: "Der Speiseplan konnte nicht geladen werden.", retry: "Erneut versuchen",
 		weekend: "Wochenende – kein Angebot.",
@@ -378,6 +465,7 @@ function parseXml(text) {
 		const saladBuffet = typ === SALAD_BUFFET_TYP || SALAD_BUFFET_NAME.test(counter);
 		items.push({
 			date, loc, typ,
+			speise: counter,
 			counter: counter.replace(/^[A-Z]_/, ""), // "Y_Eintopf" -> "Eintopf"
 			de,
 			en: cleanText(a("AUSGABETEXTENGL")) || de,
@@ -433,7 +521,10 @@ const state = {
 	date: isValidIso(params.get("date") || "") ? params.get("date") : today,
 	mensen: null, // Set of location ids, initialised after loading (needs unknown locations)
 	diet: ["all", "veggie", "vegan"].includes(localStorage.getItem("diet")) ? localStorage.getItem("diet") : "all",
-	exclude: new Set(readJson("exclude", []).filter(c => EXCLUDABLE.includes(c)))
+	exclude: new Set(readJson("exclude", []).filter(c => EXCLUDABLE.includes(c))),
+	groupCounters: params.has("counters")
+		? !isOff(params.get("counters"))
+		: DEPLOYMENT_SETTINGS.counterGrouping === undefined || !isOff(DEPLOYMENT_SETTINGS.counterGrouping)
 };
 
 function readJson(key, fallback) {
@@ -515,7 +606,7 @@ function passesFilter(it) {
 	return true;
 }
 
-function renderDish(it) {
+function renderDish(it, label = it.counter) {
 	const badges = [];
 	if (it.vegan) badges.push(el("span", { class: "badge vegan", text: t("vegan") }));
 	else if (it.veggie) badges.push(el("span", { class: "badge veggie", text: t("veggie") }));
@@ -544,7 +635,7 @@ function renderDish(it) {
 
 	return el("li", { class: "dish" + (it.soldOut ? " sold-out" : "") },
 		el("div", { class: "dish-main" },
-			el("div", { class: "dish-head" }, el("span", { class: "counter", text: it.counter }), badges),
+			el("div", { class: "dish-head" }, label ? el("span", { class: "counter", text: label }) : null, badges),
 			el("p", { class: "dish-text", text: lang === "de" ? it.de : it.en }),
 			it.saladBuffet ? el("p", { class: "dish-hint", text: t("saladBuffetHint") }) : null,
 			codes,
@@ -556,6 +647,43 @@ function renderDish(it) {
 			it.perKg ? el("span", { class: "price-unit", text: t("per100g") }) : null
 		)
 	);
+}
+
+// Dishes of one canteen: grouped by counter (COUNTERS) or as a flat list.
+function renderDishes(locId, raw) {
+	const counters = COUNTERS[locId];
+	if (!state.groupCounters || !counters) {
+		return el("ul", { class: "dishes" }, raw.filter(passesFilter).map(it => renderDish(it)));
+	}
+	const groups = counters.map(c => ({ c, items: [] }));
+	const other = { c: { name: null, types: [], extra: true }, items: [] };
+	for (const it of raw) {
+		const g = groups.find(g => g.c.types.includes(it.typ))
+			|| groups.find(g => g.c.speise && g.c.speise.test(it.speise))
+			|| other;
+		g.items.push(it);
+	}
+	const out = [];
+	for (const { c, items } of [...groups, other]) {
+		if (!items.length && c.extra) continue; // side counters only with dishes
+		const shown = items.filter(passesFilter);
+		if (items.length && !shown.length) continue; // everything hidden by the filters
+		// Website order: order of "types", otherwise XML order (stable sort).
+		const pos = it => { const i = c.types.indexOf(it.typ); return i < 0 ? c.types.length : i; };
+		shown.sort((a, b) => pos(a) - pos(b));
+		const label = it => {
+			if (c.extra && c.name) return null; // side counter: heading says it
+			if (DISH_LABELS[it.typ]) return DISH_LABELS[it.typ][lang];
+			return c.name ? null : it.counter; // "More dishes": SPEISE as hint
+		};
+		out.push(el("section", { class: "counter-group" + (items.length ? "" : " is-empty") },
+			el("h4", { class: "counter-title", text: c.name ? c.name[lang] : t("counterOther") }),
+			c.note ? el("p", { class: "counter-note", text: t(c.note) }) : null,
+			items.length
+				? el("ul", { class: "dishes" }, shown.map(it => renderDish(it, label(it))))
+				: el("p", { class: "empty", text: t("counterEmpty") })));
+	}
+	return el("div", { class: "counters" }, out);
 }
 
 // XML per-kg price -> price per 100 g (display only).
@@ -596,11 +724,10 @@ function renderDay(iso, mode) {
 				el("h3", { text: locationName(loc) }), el("p", { class: "empty", text: t("noDataMensa") })));
 			continue;
 		}
-		const shown = raw.filter(passesFilter);
 		open.push(el("article", { class: "mensa" },
 			el("h3", { text: locationName(loc) }),
-			shown.length
-				? el("ul", { class: "dishes" }, shown.map(renderDish))
+			raw.some(passesFilter)
+				? renderDishes(loc.id, raw)
 				: el("p", { class: "empty", text: t("noMatch") })));
 	}
 	if (!open.length && mode === "list") {

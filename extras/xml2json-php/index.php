@@ -44,7 +44,7 @@ const IGNORED_COUNTERS = '/^(Veranstaltung|Warenabschreibung|Auswahltheke)/i';
 
 // Attributes the converter relies on (from METADATA/FIELDS of the XML).
 const EXPECTED_FIELDS = [
-    'DATUM', 'VERBRAUCHSORT', 'TYP', 'SPEISE', 'AUSGABETEXT', 'AUSGABETEXTENGL',
+    'DATUM', 'VERBRAUCHSORT', 'TYP', 'SPEISE', 'MENSA', 'AUSGABETEXT', 'AUSGABETEXTENGL',
     'MENUEKENNZTEXT', 'ZSNUMMERN', 'STUDIERENDE', 'BEDIENSTETE', 'REZHINWEISE', 'AUSVERKAUFT',
 ];
 
@@ -311,11 +311,13 @@ function convert(string $xml, ?string $sourceUrl, ?string $lastModified, ?array 
         $flags = array_map(static fn ($f) => strtolower(trim($f)), explode(',', $a('MENUEKENNZTEXT')));
         $vegan = in_array('vegan', $flags, true);
         $textEn = clean_text($a('AUSGABETEXTENGL'));
+        $kitchen = clean_text($a('MENSA'));
         $dishes[] = [
             'date' => $date,
             'location' => $loc,
             'counter' => preg_replace('/^[A-Z]_/', '', $counter), // "Y_Eintopf" -> "Eintopf"
             'type' => $typ,
+            'kitchen' => $kitchen !== '' ? $kitchen : null, // producing kitchen (per-kg prices, see README)
             'text' => ['de' => $textDe, 'en' => $textEn !== '' ? $textEn : $textDe],
             'codes' => array_values(array_filter(array_map('trim', explode(',', $a('ZSNUMMERN'))), 'strlen')),
             'vegan' => $vegan,

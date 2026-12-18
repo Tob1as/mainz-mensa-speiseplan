@@ -55,7 +55,7 @@ IGNORED_COUNTERS = re.compile(r"^(Veranstaltung|Warenabschreibung|Auswahltheke)"
 
 # Attributes the converter relies on (from METADATA/FIELDS of the XML).
 EXPECTED_FIELDS = {
-    "DATUM", "VERBRAUCHSORT", "TYP", "SPEISE", "AUSGABETEXT", "AUSGABETEXTENGL",
+    "DATUM", "VERBRAUCHSORT", "TYP", "SPEISE", "MENSA", "AUSGABETEXT", "AUSGABETEXTENGL",
     "MENUEKENNZTEXT", "ZSNUMMERN", "STUDIERENDE", "BEDIENSTETE", "REZHINWEISE", "AUSVERKAUFT",
 }
 
@@ -203,6 +203,7 @@ def convert(xml_bytes, source_url=None, last_modified=None, locations=None):
             "location": loc,
             "counter": re.sub(r"^[A-Z]_", "", counter),  # "Y_Eintopf" -> "Eintopf"
             "type": typ,
+            "kitchen": clean_text(a("MENSA")) or None,  # producing kitchen (per-kg prices, see README)
             "text": {"de": text_de, "en": clean_text(a("AUSGABETEXTENGL")) or text_de},
             "codes": [c.strip() for c in a("ZSNUMMERN").split(",") if c.strip()],
             "vegan": vegan,

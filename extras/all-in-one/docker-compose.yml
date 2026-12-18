@@ -37,6 +37,7 @@ services:
       SPEISEPLAN_XML_URL: "https://www.studierendenwerk-mainz.de/speiseplan/Speiseplan.xml"
       XML_CACHE_TTL: "3600"   # seconds
       MAP_URL: "map/"
+      #COUNTER_GROUPING: "false"   # flat list instead of grouping by counter (fallback)
     security_opt:
       - no-new-privileges:true
 

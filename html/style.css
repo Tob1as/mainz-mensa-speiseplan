@@ -242,6 +242,21 @@ details > summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
 .badge.buffet { color: var(--veggie); }
 .dish-hint { margin: 2px 0; font-size: 0.8rem; color: var(--muted); font-style: italic; }
 
+/* Counters (Theken) */
+.counter-group { margin-top: 10px; }
+.counter-group:first-child { margin-top: 0; }
+.counter-title {
+	margin: 0;
+	padding: 3px 8px;
+	font-size: 0.85rem;
+	font-weight: 700;
+	background: var(--accent-soft);
+	border-radius: 6px;
+}
+.counter-note { margin: 4px 8px 0; font-size: 0.8rem; color: var(--muted); font-style: italic; }
+.counter-group > .empty { margin: 4px 8px; font-size: 0.9rem; }
+.counter-group .dishes { padding: 0 4px; }
+
 .codes { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 2px; }
 .codes abbr {
 	font-size: 0.7rem;

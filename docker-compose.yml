@@ -19,6 +19,8 @@ services:
     #  MAP_URL: "https://map.example.com/"
     #  IMPRINT_URL: "https://example.com/imprint"
     #  PRIVACY_URL: "https://example.com/privacy"
+    #  # "false" = dishes not grouped by counter (fallback)
+    #  COUNTER_GROUPING: "true"
     security_opt:
       - no-new-privileges:true
     healthcheck:

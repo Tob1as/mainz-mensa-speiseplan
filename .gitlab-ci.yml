@@ -11,6 +11,7 @@
 #     IMPRINT_CITY, IMPRINT_COUNTRY, IMPRINT_EMAIL, IMPRINT_PHONE,
 #     IMPRINT_RESPONSIBLE, HOSTING_PROVIDER, HOSTING_PRIVACY_URL,
 #     SPEISEPLAN_XML_URL, PAGES_MAP_ENABLE (default true: map under /map/),
+#     COUNTER_GROUPING (default true; false = dishes not grouped by counter),
 #     PAGES_IMAGE, DOCKER_VERSION, DOCKER_PLATFORMS
 #     (project variables override the defaults below)
 

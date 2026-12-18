@@ -154,6 +154,7 @@ Please do not fetch more often than necessary – the menu rarely changes.
       "location": "310",
       "counter": "Ausgabe Menü ZM",
       "type": 120,
+      "kitchen": "Küche Zentralmensa",
       "text": { "de": "Gemüsesuppe (Sl) …", "en": "Vegetable soup (Sl) …" },
       "codes": ["1", "Gl", "La", "Sl", "Sf", "R", "We", "Ge"],
       "vegan": false,
@@ -179,9 +180,16 @@ Please do not fetch more often than necessary – the menu rarely changes.
 | `locations` | locations from [../locations.json](../locations.json) in display order (all fields copied, see [Locations](#locations-locationsjson)); unknown ones only with `id` and `name: null` |
 | `dishes[].location` | `VERBRAUCHSORT`; `446b` = Mensa-Blitz |
 | `dishes[].counter` | serving counter (`SPEISE`, prefix like `Y_` removed) |
+| `dishes[].type` | `TYP` (number), e.g. 401 salad buffet, 102 stew; basis of the counter grouping of the web app |
+| `dishes[].kitchen` | producing kitchen (`MENSA`, e.g. "Küche Zentralmensa", "Mensa FH Bingen"), not the serving location; `null` if empty. Needed for **per-kg prices**: salad buffet (`type` 401) and stew (`type` 102) from "Küche Zentralmensa" have the price per kg in `prices` (the web app shows it /10 "per 100 g"), the stew from Bingen is a portion price |
 | `dishes[].codes` | additives (numbers) and allergens/meat types (abbreviations) |
 | `dishes[].prices` | `students` / `others` in euros, `null` = no price given |
 | `dishes[].nutrition` | `kj`, `kcal`, `protein_g`, `fat_g`, `carbs_g`, `fibre_g`, or `{ "raw": "…" }` for an unknown format, `null` if empty |
+
+Which XML attribute becomes which JSON field (and which are not used, with the reason):
+[DEVELOPMENT.md – XML fields: used or not](../../DEVELOPMENT.md#xml-fields-used-or-not);
+rules the web app applies on top (salad buffet, per-kg prices, counters):
+[Derived values](../../DEVELOPMENT.md#derived-values-rules-instead-of-xml-fields).
 
 Error document (`status: error`) – same structure, so apps can always read the file:
 

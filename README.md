@@ -12,6 +12,7 @@ runs entirely in the browser.
 * Select your canteens: Zentralmensa, Mensaria, Mensa Bambus, Mensa ReWi, Mensa K3,
   Mensa Bingen, Mensa-Blitz, Food-Truck, Döner-Mobil
 * Filters: vegetarian / vegan, hide dishes with certain allergens or meat
+* Dishes grouped by counter like on the official website
 * Badges for vegan, vegetarian, beef, pork, poultry and fish; allergen codes with explanation
 * Prices for students and non-students, nutritional values (if provided)
 * Weekends and public holidays of Rhineland-Palatinate are labelled
@@ -58,6 +59,7 @@ serves the app and fetches the menu from the Studierendenwerk, cached for 1 hour
 | `MAP_URL` | *(empty)* | link "Map" in the footer, e.g. to the [map](extras/map/README.md) (empty = no link) |
 | `PRIVACY_URL` | *(empty)* | link "Privacy" to your existing privacy policy (empty = no link) |
 | `IMPRINT_URL` | *(empty)* | link "Imprint" to your existing imprint (empty = no link) |
+| `COUNTER_GROUPING` | `true` | `false` = show the dishes as a simple list instead of grouped by counter (if the grouping no longer matches the official website; for a quick test add `?counters=0` or `?counters=1` to the address) |
 
 The image does not contain an imprint or privacy policy; the links point to your own pages.
 

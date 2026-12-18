@@ -19,6 +19,8 @@ LABEL org.opencontainers.image.authors="Tobias Hargesheimer <docker@ison.ws>" \
 # Upstream XML and cache time (used by the nginx template, see nginx/).
 # MAP_URL / IMPRINT_URL / PRIVACY_URL: optional footer links ("" = no link);
 # SOURCE_URL / SOURCE_ICON: "Source code" link (same defaults as the map image).
+# COUNTER_GROUPING: "false" = dishes not grouped by counter (fallback if the
+# Studierendenwerk changes its counters, see DEVELOPMENT.md "Counters").
 # NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 lets the entrypoint export the DNS
 # servers of /etc/resolv.conf as NGINX_LOCAL_RESOLVERS.
 ENV SPEISEPLAN_XML_URL="https://www.studierendenwerk-mainz.de/speiseplan/Speiseplan.xml" \
@@ -28,6 +30,7 @@ ENV SPEISEPLAN_XML_URL="https://www.studierendenwerk-mainz.de/speiseplan/Speisep
     SOURCE_ICON="github" \
     IMPRINT_URL="" \
     PRIVACY_URL="" \
+    COUNTER_GROUPING="true" \
     NGINX_ENTRYPOINT_LOCAL_RESOLVERS="1"
 
 COPY nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf

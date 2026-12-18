@@ -85,7 +85,8 @@ jobs:
       #   IMPRINT_URL, PRIVACY_URL, IMPRINT_NAME, IMPRINT_STREET, IMPRINT_ZIP,
       #   IMPRINT_CITY, IMPRINT_COUNTRY, IMPRINT_EMAIL, IMPRINT_PHONE,
       #   IMPRINT_RESPONSIBLE, SPEISEPLAN_XML_URL (optional),
-      #   PAGES_MAP_ENABLE (optional, default true: map under /map/)
+      #   PAGES_MAP_ENABLE (optional, default true: map under /map/),
+      #   COUNTER_GROUPING (optional, default true; false = dishes not grouped by counter)
       # If the upstream XML is not available, the currently deployed copy is reused.
       - name: Build site
         shell: bash
@@ -109,6 +110,7 @@ jobs:
           SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
           SOURCE_ICON: github
           PAGES_MAP_ENABLE: ${{ vars.PAGES_MAP_ENABLE }}
+          COUNTER_GROUPING: ${{ vars.COUNTER_GROUPING }}
         run: bash ci/build-pages.sh
 
       # Scheduled runs: skip the deployment if the XML did not change.

@@ -37,7 +37,7 @@ bash ci/build-pages.sh              # -> public/ inkl. aktueller Speiseplan.xml
 python3 -m http.server -d public 8000
 ```
 
-Aufbau von [html/app.js](html/app.js): Konfiguration (`XML_PATH`, `LOCATIONS`, `CODES`),
+Aufbau von [html/app.js](html/app.js): Konfiguration (`XML_PATH`, `LOCATIONS`, `COUNTERS`, `CODES`),
 i18n-Tabelle, Hilfsfunktionen (Datum, Feiertage RLP), XML-Parsing (`parseXml`), Zustand + URL,
 Darstellung, Init. Alle Daten aus der XML werden per `textContent` eingefügt (kein `innerHTML`).
 
@@ -88,6 +88,7 @@ müssen neu gezogen werden, z. B. `docker compose pull && docker compose up -d`.
 | `SOURCE_ICON` | `github` | Icon dieses Links: `github` oder `gitlab`; bitte den Standard beibehalten |
 | `PRIVACY_URL` | *(leer)* | Link „Datenschutz“ auf eine bestehende Seite (leer = kein Link) |
 | `IMPRINT_URL` | *(leer)* | Link „Impressum“ auf eine bestehende Seite (leer = kein Link) |
+| `COUNTER_GROUPING` | `true` | `false` = einfache Liste statt Gruppierung nach Theken (Fallback, siehe [Theken](#theken)) |
 
 Die Fußzeilen-Links kommen über `/env.js` in die App: NGINX erzeugt sie aus den Umgebungsvariablen
 (ersetzt die leere [html/env.js](html/env.js); gleiches Muster wie bei der Karte, Pages schreibt dieselbe
@@ -119,6 +120,7 @@ Einrichtung:
    | `IMPRINT_NAME`, `IMPRINT_STREET`, `IMPRINT_ZIP`, `IMPRINT_CITY`, `IMPRINT_COUNTRY`, `IMPRINT_EMAIL`, `IMPRINT_PHONE`, `IMPRINT_RESPONSIBLE` | Kontaktfelder des Impressums (leere Felder werden ausgeblendet) |
    | `SPEISEPLAN_XML_URL` | andere Quell-XML (Standard: Studierendenwerk Mainz) |
    | `PAGES_MAP_ENABLE` | `false` = Karte nicht unter `/map/` veröffentlichen (Standard: `true`) |
+   | `COUNTER_GROUPING` | `false` = einfache Liste statt Gruppierung nach Theken (Standard: `true`, siehe [Theken](#theken)) |
 
 3. Den Workflow einmal manuell starten (*Actions → GitHub Pages → Run workflow*).
 
@@ -158,7 +160,7 @@ Einrichtung:
 1. *Build → Pipeline schedules → New schedule*: `30 8 * * *` (täglich 08:30),
    Zeitzone Europe/Berlin, Ziel-Branch = Default-Branch.
 2. Optional: CI/CD-Variablen (*Settings → CI/CD → Variables*), wie bei GitHub
-   (`IMPRINT_*`, `PRIVACY_URL`, `SPEISEPLAN_XML_URL`, `PAGES_MAP_ENABLE`), zusätzlich:
+   (`IMPRINT_*`, `PRIVACY_URL`, `SPEISEPLAN_XML_URL`, `PAGES_MAP_ENABLE`, `COUNTER_GROUPING`), zusätzlich:
 
    | Variable | Standard | Beschreibung |
    |---|---|---|
@@ -220,7 +222,7 @@ für beide Umwandler werden nur in [extras/locations.json](extras/locations.json
 |---|---|
 | `html/index.html` | Markup + statische i18n-Texte (`data-i18n`) |
 | `html/app.js` | Laden/Parsen der XML, i18n-Tabelle, Darstellung |
-| `html/env.js` | optionale Fußzeilen-Links der Bereitstellung (leer; Docker: NGINX, Pages: Build-Skript) |
+| `html/env.js` | optionale Einstellungen der Bereitstellung: Fußzeilen-Links, Theken-Gruppierung (leer; Docker: NGINX, Pages: Build-Skript) |
 | `html/style.css` | Styles (hell / dunkel) |
 | `nginx/default.conf.template` | NGINX-Konfiguration (XML-Proxy + Cache), Umgebungsvariablen per `envsubst` |
 | `nginx/security-headers.conf` | Sicherheits-Header (CSP: nur gleicher Ursprung) |
@@ -230,7 +232,7 @@ für beide Umwandler werden nur in [extras/locations.json](extras/locations.json
 | `.github/workflows/build_docker_images.yaml` | Docker-Image-Build (GitHub Container Registry) |
 | `.gitlab-ci.yml` | GitLab Container Registry (Job `docker`) und GitLab Pages (Job `pages`) |
 | `extras/` | XML → JSON-Umwandler und GeoJSON der Ausgabeorte (Python, PHP), nicht Teil der App/des Images |
-| `assets/` | App-Icon als SVG und PNG (16–512 px), z. B. für READMEs; gleiche Zeichnung wie das eingebettete Favicon; Foodtruck-Variante `icon-foodtruck*` (z. B. Kartenmarker für mobile Ausgabeorte); neu erzeugen mit `assets/make-icons.sh` |
+| `assets/` | App-Icon als SVG und PNG (16–512 px), z. B. für READMEs; gleiche Zeichnung wie das eingebettete Favicon; Foodtruck-Variante `icon-foodtruck*` (z. B. Kartenmarker für mobile Ausgabeorte); neu erzeugen mit `assets/make-icons.sh` (das eingebettete Favicon in `html/index.html`, data-URI, danach von Hand nachziehen) |
 
 ## Hinweise zu den Daten
 
@@ -238,18 +240,144 @@ für beide Umwandler werden nur in [extras/locations.json](extras/locations.json
   Die Zuordnung zu Mensanamen steht in `LOCATIONS` (`html/app.js`) und in
   `extras/locations.json` (JSON-Umwandler, zusätzlich mit Adresse, Koordinaten und dem
   Café insgrüne ohne Speiseplan) – Namen und Reihenfolge gleich halten.
-  Ort `446` enthält sowohl den Mensa-Blitz (`TYP` 500–599) als auch den Food-Truck.
+  Ort `446` enthält sowohl den Mensa-Blitz als auch den Food-Truck (Trennung über `TYP`, siehe
+  [Abgeleitete Werte](#abgeleitete-werte-regeln-statt-xml-felder)).
   Unbekannte Orte werden als „Ausgabeort <Nummer>“ angezeigt.
-* Interne Zeilen (leerer Text, Veranstaltungen, Warenabschreibungen, Vorbereitungslisten) werden ausgeblendet.
+* Interne Zeilen (Veranstaltungen, Warenabschreibungen, Vorbereitungslisten) und Duplikate werden
+  ausgeblendet (Regeln: siehe [Abgeleitete Werte](#abgeleitete-werte-regeln-statt-xml-felder)).
 * `MENUEKENNZTEXT` „Glutenfrei“/„Lak-frei“ ist nicht zuverlässig, daher werden nur
   „Veggi“/„Vegan“ verwendet; Allergene kommen aus `ZSNUMMERN`.
-* Bei Wiegegerichten enthält die XML ohne Einheit den **Kilopreis**: Salatbuffet
-  (`Z_Salatbuffet`, `TYP` 401) und Eintopf (`Y_Eintopf`, `TYP` 102) der von der Zentralküche
-  belieferten Mensen (`MENSA="Küche Zentralmensa"`). Wie die offizielle Webseite teilt die App
-  sie durch 10 und zeigt sie „je 100 g“ an (`perKg` in `html/app.js`). In Bingen ist der
-  Eintopf ein Portionspreis. XML und JSON der Extras behalten die Kilopreise.
-* Salatbuffet (`TYP` 401 oder `SPEISE` mit „Salatbuffet“): `ZSNUMMERN` umfasst alle
+* Bei Wiegegerichten (Salatbuffet und Eintopf der von der Zentralküche belieferten Mensen)
+  enthält die XML ohne Einheit den **Kilopreis**. Wie die offizielle Webseite teilt die App ihn
+  durch 10 und zeigt ihn „je 100 g“ an. In Bingen ist der Eintopf ein Portionspreis.
+  Erkennung (`perKg`) und Hinweise für die JSON: siehe
+  [Abgeleitete Werte](#abgeleitete-werte-regeln-statt-xml-felder).
+* Salatbuffet (Erkennung: siehe [Abgeleitete Werte](#abgeleitete-werte-regeln-statt-xml-felder)): `ZSNUMMERN` umfasst alle
   Bestandteile inkl. Fleisch-Toppings (`S`, `R`), `MENUEKENNZTEXT` enthält kein „Veggi“/„Vegan“.
   Da man es sich selbst zusammenstellt, zeigt die App statt Fleisch-/Fisch-Symbolen das Symbol
   „vegetarisch / vegan möglich“ mit Hinweis, und weder Ernährungsfilter noch Fleisch-Ausschlüsse (`S`, `G`, `R`)
   blenden es aus. Allergen-Ausschlüsse (inkl. `Fi`) gelten weiterhin.
+* Interne Ausgabeorte: `421` und `371` (Brötchen-Lieferungen, leer, Preis 0) und `445`
+  (Catering, „Veranstaltung“) – durch die Regeln für interne Zeilen ausgeblendet.
+* `ZSNUMMERN` enthält auch Codes, die nicht in der offiziellen Legende stehen (z. B. `W`). Die App
+  zeigt sie ohne Erklärung an; im Ausschluss-Filter sind sie nicht wählbar.
+* `0.00` kommt auch bei echten Gerichten vor (z. B. Würstchen in der Zentralmensa) – das Gericht
+  wird dann ohne Preis angezeigt.
+* `AUSVERKAUFT` war bisher **immer leer**. Die Regel für „ausverkauft“ ist eine Annahme und noch
+  nicht mit echten Daten geprüft.
+* `REZHINWEISE` (Nährwerte) ist selten gefüllt, Format z. B. „kJ 2602, Kcal 622, E 39g, F 21g, K 72g, B 8g“;
+  Werte sind teils unplausibel und werden unverändert übernommen.
+* Texte enthalten teils fehlende Trennzeichen („TagessalatBeilagensalat“), Tippfehler oder beginnen
+  mit „oder …“. Sie werden unverändert angezeigt (nur Leerzeichen normalisiert).
+* Nicht in der XML, aber auf der offiziellen Webseite: CO₂-Werte – die App kann sie daher nicht
+  anzeigen. Auch die Einteilung in Theken steht nicht in der XML; die App nutzt eine eigene Tabelle,
+  siehe [Theken](#theken).
+* Feiertage (Rheinland-Pfalz) berechnet die App selbst. Leere Tage zeigen in dieser Reihenfolge:
+  Feiertag > Wochenende > außerhalb des Datenbereichs („noch keine Daten“) > „Kein Angebot“.
+
+### XML-Felder: übernommen oder nicht
+
+Jede `ROW` der XML hat 16 Attribute. Die Web-App (`parseXml` in `html/app.js`) und die
+JSON-Umwandler (`extras/xml2json-*`) nutzen dieselben Felder. Die JSON-Namen gelten für die Umwandler.
+
+| XML | JSON | Hinweis |
+|---|---|---|
+| `DATUM` | `date` | ISO-Datum (`YYYY-MM-DD`) |
+| `VERBRAUCHSORT` | `location` | Ausgabeort (Mensa); `446b` = Mensa-Blitz |
+| `SPEISE` | `counter` | Ausgabetheke, Präfix wie `Y_` entfernt; interne Theken werden ausgefiltert |
+| `TYP` | `type` | Thekentyp (Zahl) |
+| `AUSGABETEXT` / `AUSGABETEXTENGL` | `text.de` / `text.en` | `en` fällt auf `de` zurück |
+| `ZSNUMMERN` | `codes` | Zusatzstoffe und Allergene als Liste |
+| `MENUEKENNZTEXT` | `vegan`, `vegetarian` | nur „Veggi“/„Vegan“; „Glutenfrei“/„Lak-frei“ sind nicht zuverlässig |
+| `STUDIERENDE` / `BEDIENSTETE` | `prices.students` / `prices.others` | Zahl, `0.00` → `null` |
+| `REZHINWEISE` | `nutrition` | Nährwerte zerlegt |
+| `AUSVERKAUFT` | `soldOut` | |
+| `MENSA` | `kitchen` | produzierende Küche, nicht der Ausgabeort. Die App nutzt es nur intern für `perKg` (Kilopreis beim Eintopf, siehe [Abgeleitete Werte](#abgeleitete-werte-regeln-statt-xml-felder)) |
+| `ORT` | – | Nummer der produzierenden Küche (`311` = Küche Zentralmensa, `360` = Mensa FH Bingen), gleiche Information wie `MENSA` |
+| `ARTNR` | – | interne Artikelnummer: dieselbe Nummer steht täglich bei wechselnden Gerichten derselben Theke, teils leer. Taugt nicht als Gerichtskennung |
+| `GEBNR` | – | interne Nummer (vermutlich Gebinde/Rezeptur), teils leer, ohne Bedeutung für Nutzer |
+
+Kommt ein Feld hinzu oder fällt eines weg, muss es in `parseXml` (`html/app.js`) und in beiden
+Umwandlern (jeweils inkl. `EXPECTED_FIELDS`) angepasst werden, damit die Ausgabe identisch bleibt.
+
+### Abgeleitete Werte (Regeln statt XML-Felder)
+
+Einige Informationen stehen nicht als eigenes Feld in der XML, sondern werden über Regeln aus
+anderen Feldern erkannt (Konstanten am Anfang von `html/app.js`). „App + JSON“ = gleiche Regel
+auch in beiden Umwandlern. Hintergründe (z. B. warum Kilopreis, warum Salatbuffet gesondert):
+[Hinweise zu den Daten](#hinweise-zu-den-daten).
+
+| Wert | Regel | Wo |
+|---|---|---|
+| Mensa-Blitz (`446b`) | `VERBRAUCHSORT` `446` und `TYP` 500–599 (`locationKey`) | App + JSON |
+| interne Zeile (ausgeblendet) | `AUSGABETEXT` leer, `DATUM` ungültig oder `SPEISE` beginnt mit `Veranstaltung`, `Warenabschreibung`, `Auswahltheke` (`IGNORED_COUNTERS`) | App + JSON |
+| Duplikat (ausgeblendet) | gleiches Datum, Ort, `SPEISE`, `AUSGABETEXT` und `STUDIERENDE` | App + JSON |
+| Thekenname | Präfix `^[A-Z]_` entfernt (`Y_Eintopf` → `Eintopf`) | App + JSON |
+| vegetarisch | `MENUEKENNZTEXT` enthält „Veggi“ oder „Vegan“ | App + JSON |
+| kein Preis | Preis `0.00` oder nicht lesbar → `null` | App + JSON |
+| ausverkauft | `AUSVERKAUFT` nicht leer und nicht `0`/`n`/`nein`/`no`/`false` | App + JSON |
+| englischer Text | `AUSGABETEXTENGL` leer → deutscher Text | App + JSON |
+| Salatbuffet (`saladBuffet`) | `TYP` 401 oder `SPEISE` enthält „Salatbuffet“ | nur App |
+| Kilopreis (`perKg`) | Salatbuffet, oder `TYP` 102 (Eintopf) und `MENSA` = „Küche Zentralmensa“ | nur App |
+| Fleisch-/Fisch-Symbole | `ZSNUMMERN` enthält `R`, `S`, `G` bzw. `Fi` (nicht beim Salatbuffet) | nur App |
+| Theke | je Mensa `TYP` → Theke (`COUNTERS`), siehe [Theken](#theken) | nur App |
+| Bezeichnung am Gericht | gruppierte Ansicht: Art des Gerichts nach `TYP` (`DISH_LABELS`, z. B. Eintopf, Beilage) statt `SPEISE` | nur App |
+
+Die JSON enthält bewusst weder `saladBuffet` noch `perKg` (App-eigene Anpassungen), die Preise bleiben Kilopreise. Wer die JSON
+nutzt, muss diese Regeln selbst anwenden: Salatbuffet über `type` 401 / `counter`, Eintopf über
+`type` 102 und `kitchen` = „Küche Zentralmensa“ (Bingen hat eine eigene Küche, dort ist der Eintopf ein Portionspreis).
+Ändert das Studierendenwerk `TYP`-Nummern, Thekennamen oder den Küchennamen, greifen die Regeln
+nicht mehr – dann die Konstanten in `html/app.js` (und ggf. in beiden Umwandlern) anpassen.
+
+### Theken
+
+Die offizielle Webseite gruppiert die Gerichte jeder Mensa nach Theken (z. B. Zentralmensa:
+„1 Auswahl-Theke“, „Ausgabe 2“, „3/4 Menü-Theke“). Die XML hat **kein Thekenfeld**: Die Webseite
+ordnet die Zeilen mit einer eigenen, nicht veröffentlichten Tabelle ihren Theken zu, meist über
+`TYP`. Die App bildet das mit der Tabelle `COUNTERS` in `html/app.js` nach (ermittelt durch Abgleich
+von Webseite und XML):
+
+* Schlüssel = Ausgabeort (`VERBRAUCHSORT`, siehe `LOCATIONS`); Wert = Theken in der Reihenfolge der
+  Webseite. Mensen ohne Eintrag (derzeit Mensa-Blitz, Food-Truck, Döner-Mobil) werden ungruppiert angezeigt.
+* `name` (de/en), `types` (`TYP`-Werte in der Reihenfolge der Webseite), optional `speise`
+  (Regex auf `SPEISE` für Zeilen mit unbekanntem `TYP`, nur eine Vermutung), `note` (i18n-Schlüssel
+  eines festen Hinweises der Webseite, z. B. „Tagessuppe & Tagesdessert sind inklusive“).
+* Haupttheken werden immer angezeigt, ohne Gerichte mit „Heute keine Ausgabe“ (wie die Webseite).
+  Sondertheken (`extra: true`; auf der Webseite `specialcounter`, z. B. Beilagen, Tagessuppe,
+  Eintopf, One Pot) nur, wenn sie Gerichte haben. Eine Theke, deren Gerichte alle weggefiltert sind,
+  entfällt.
+* Derselbe `TYP` kann je Mensa zu verschiedenen Theken gehören (z. B. Eintopf 102: Haupttheke in der
+  Zentralmensa, sonst eigene Theke „Eintopf“) – daher eine Tabelle pro Mensa.
+* Zeilen, deren `TYP` nicht in der Tabelle steht, kommen in die Gruppe **„Weiteres Angebot“** am
+  Ende – es geht nichts verloren. Dazu gehören auch Zeilen, die die Webseite gar nicht zeigt
+  (z. B. Beilagensalat, Würstchen).
+* Die kleine Bezeichnung am Gericht ist nicht der Kassenname aus `SPEISE` („Ausgabe 1.1 ZM“), sondern
+  die Art des Gerichts nach `TYP` (`DISH_LABELS`, übersetzt); Gerichte an Sondertheken bekommen keine
+  (die Überschrift sagt es), Zeilen in „Weiteres Angebot“ ohne Bezeichnung zeigen `SPEISE`.
+* Innerhalb einer Theke folgen die Gerichte der Reihenfolge in `types`. Ungruppiert bleibt die
+  Reihenfolge der XML (grob nach `SPEISE`; die Präfixe `Y_`/`Z_` schieben Eintopf und Salatbuffet ans Ende).
+* Die JSON der Umwandler hat keine Theken-Gruppierung (`counter` = `SPEISE`, `type` = `TYP`).
+
+**Fallback:** Die Zuordnung ist nirgends dokumentiert und kann sich ohne Ankündigung ändern (neuer
+`TYP`, Gericht an andere Theke verschoben, Theke umbenannt). Dann landen Gerichte unter einer falschen
+Überschrift oder in „Weiteres Angebot“. `COUNTER_GROUPING=false` (Docker-Umgebungsvariable,
+Pages-Variable; `env.js` `counterGrouping`) schaltet für alle auf die bisherige einfache Liste um.
+Der URL-Parameter `?counters=0` / `?counters=1` überschreibt das für einen schnellen Test (nicht gespeichert).
+
+**Tabelle prüfen und anpassen** (am besten in der Vorlesungszeit – in der vorlesungsfreien Zeit sind
+manche Theken leer und lassen sich nicht zuordnen):
+
+1. Webseite einer Mensa öffnen:
+   `https://www.studierendenwerk-mainz.de/speisen/speiseplan/frontend/index.php?building_id=<id>&display_type=2`
+   (`2` = aktuelle Woche, `3` = nächste Woche). `building_id` → Ausgabeort: 1 = 310 Zentralmensa,
+   7 = 312 Mensaria, 2 = 370 Bambus, 3 = 425 ReWi, 5 = 340 K3, 4 = 360 Bingen, 9 = Mensa-Blitz,
+   8 = Food-Truck, 11 = Döner-Mobil. Im HTML: Haupttheken `class="speiseplancounter"`
+   (leer: „Heute keine Ausgabe“), Sondertheken `class="specialcounter"`, Gerichte
+   `class="speiseplanname"`.
+2. Dieselben Gerichte in der XML suchen (gleicher `VERBRAUCHSORT` und `DATUM`, Text in `AUSGABETEXT`)
+   und je Theke `SPEISE` und `TYP` notieren. Einfacher mit der JSON (`Speiseplan.json` auf Pages oder
+   `extras/xml2json-*`): `location`, `date`, `counter`, `type`, `text.de`. Mehrere Tage prüfen.
+3. `COUNTERS` in `html/app.js` anpassen (Reihenfolge der Theken und der `types` wie auf der Webseite,
+   `extra` für Sondertheken). Neue Arten von Gerichten: `DISH_LABELS`; neue Hinweise: i18n-Schlüssel
+   in **allen** Sprachen.
+4. App (`?view=day&date=JJJJ-MM-TT&m=<id>`) für diese Tage mit der Webseite vergleichen.

@@ -12,6 +12,8 @@
 #   IMPRINT_URL            footer link "Imprint", "" = no link      -> env.js
 #   PRIVACY_URL            footer link "Privacy", "" = no link      -> env.js
 #                          (URL values must not contain quotes)
+#   COUNTER_GROUPING       "false" = dishes not grouped by counter  -> env.js
+#                          (default "true", see Dockerfile)
 #   NGINX_LOCAL_RESOLVERS  DNS servers from /etc/resolv.conf (set by the
 #                          entrypoint because NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1)
 
@@ -43,7 +45,7 @@ server {
         # add_header in a location disables inheritance -> include again.
         include /etc/nginx/snippets/security-headers.conf;
         add_header Cache-Control "no-cache" always;
-        return 200 'window.SPEISEPLAN_ENV = { mapUrl: "${MAP_URL}", sourceUrl: "${SOURCE_URL}", sourceIcon: "${SOURCE_ICON}", imprintUrl: "${IMPRINT_URL}", privacyUrl: "${PRIVACY_URL}" };\n';
+        return 200 'window.SPEISEPLAN_ENV = { mapUrl: "${MAP_URL}", sourceUrl: "${SOURCE_URL}", sourceIcon: "${SOURCE_ICON}", imprintUrl: "${IMPRINT_URL}", privacyUrl: "${PRIVACY_URL}", counterGrouping: "${COUNTER_GROUPING}" };\n';
     }
 
     # Same-origin copy of the upstream XML -> no CORS needed in the browser.

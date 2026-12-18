@@ -12,6 +12,7 @@ läuft vollständig im Browser.
 * Mensen auswählen: Zentralmensa, Mensaria, Mensa Bambus, Mensa ReWi, Mensa K3,
   Mensa Bingen, Mensa-Blitz, Food-Truck, Döner-Mobil
 * Filter: vegetarisch / vegan, Gerichte mit bestimmten Allergenen oder Fleisch ausblenden
+* Gerichte nach Theken gruppiert wie auf der offiziellen Webseite
 * Kennzeichnung für vegan, vegetarisch, Rind, Schwein, Geflügel und Fisch; Allergen-Kürzel mit Erklärung
 * Preise für Studierende und Nicht-Studierende, Nährwerte (sofern angegeben)
 * Wochenenden und Feiertage in Rheinland-Pfalz werden gekennzeichnet
@@ -58,6 +59,7 @@ liefert die App aus und holt den Speiseplan vom Studierendenwerk, zwischengespei
 | `MAP_URL` | *(leer)* | Link „Karte“ in der Fußzeile, z. B. zur [Karte](extras/map/README.de.md) (leer = kein Link) |
 | `PRIVACY_URL` | *(leer)* | Link „Datenschutz“ zu deiner bestehenden Datenschutzerklärung (leer = kein Link) |
 | `IMPRINT_URL` | *(leer)* | Link „Impressum“ zu deinem bestehenden Impressum (leer = kein Link) |
+| `COUNTER_GROUPING` | `true` | `false` = Gerichte als einfache Liste statt nach Theken gruppiert (falls die Einteilung nicht mehr zur offiziellen Webseite passt; zum schnellen Testen `?counters=0` bzw. `?counters=1` an die Adresse anhängen) |
 
 Das Image enthält kein Impressum und keine Datenschutzerklärung; die Links zeigen auf deine eigenen Seiten.
 

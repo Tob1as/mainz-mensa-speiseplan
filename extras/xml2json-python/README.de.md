@@ -154,6 +154,7 @@ Bitte nicht häufiger abrufen als nötig – der Speiseplan ändert sich selten.
       "location": "310",
       "counter": "Ausgabe Menü ZM",
       "type": 120,
+      "kitchen": "Küche Zentralmensa",
       "text": { "de": "Gemüsesuppe (Sl) …", "en": "Vegetable soup (Sl) …" },
       "codes": ["1", "Gl", "La", "Sl", "Sf", "R", "We", "Ge"],
       "vegan": false,
@@ -179,9 +180,16 @@ Bitte nicht häufiger abrufen als nötig – der Speiseplan ändert sich selten.
 | `locations` | Ausgabeorte aus [../locations.json](../locations.json) in Anzeigereihenfolge (alle Felder übernommen, siehe [Ausgabeorte](#ausgabeorte-locationsjson)); unbekannte nur mit `id` und `name: null` |
 | `dishes[].location` | `VERBRAUCHSORT`; `446b` = Mensa-Blitz |
 | `dishes[].counter` | Ausgabetheke (`SPEISE`, Präfix wie `Y_` entfernt) |
+| `dishes[].type` | `TYP` (Zahl), z. B. 401 Salatbuffet, 102 Eintopf; Grundlage der Theken-Einteilung der Web-App |
+| `dishes[].kitchen` | produzierende Küche (`MENSA`, z. B. „Küche Zentralmensa“, „Mensa FH Bingen“), nicht der Ausgabeort; `null` wenn leer. Wichtig für **Kilopreise**: Salatbuffet (`type` 401) und Eintopf (`type` 102) aus der „Küche Zentralmensa“ haben in `prices` den Preis pro kg (die Web-App zeigt ihn /10 „je 100 g“), der Eintopf aus Bingen ist ein Portionspreis |
 | `dishes[].codes` | Zusatzstoffe (Zahlen) und Allergene/Fleischsorten (Kürzel) |
 | `dishes[].prices` | `students` / `others` in Euro, `null` = kein Preis angegeben |
 | `dishes[].nutrition` | `kj`, `kcal`, `protein_g`, `fat_g`, `carbs_g`, `fibre_g`, oder `{ "raw": "…" }` bei unbekanntem Format, `null` wenn leer |
+
+Welches XML-Attribut zu welchem JSON-Feld wird (und welche nicht übernommen werden, mit Begründung):
+[DEVELOPMENT.de.md – XML-Felder: übernommen oder nicht](../../DEVELOPMENT.de.md#xml-felder-übernommen-oder-nicht);
+Regeln, die die Web-App zusätzlich anwendet (Salatbuffet, Kilopreise, Theken):
+[Abgeleitete Werte](../../DEVELOPMENT.de.md#abgeleitete-werte-regeln-statt-xml-felder).
 
 Fehler-Dokument (`status: error`) – gleiche Struktur, Apps können die Datei also immer lesen:
 
